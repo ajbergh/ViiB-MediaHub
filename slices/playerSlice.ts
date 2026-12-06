@@ -423,6 +423,8 @@ export const createPlayerSlice: StateCreator<AppState, [], [], PlayerSlice> = (s
     },
     reorderQueue: (fromIndex, toIndex) => {
         const { queue, currentSongIndex } = get();
+        if (fromIndex === toIndex || fromIndex < 0 || fromIndex >= queue.length) return;
+        if (toIndex < 0 || toIndex >= queue.length) return;
         const newQueue = [...queue];
         const [movedItem] = newQueue.splice(fromIndex, 1);
         newQueue.splice(toIndex, 0, movedItem);

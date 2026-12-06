@@ -210,6 +210,34 @@ describe('generateSmartMixes', () => {
     expect(mixes.find(m => m.id === 'focus-mode')!.songIds).toHaveLength(6);
   });
 
+  it('excludes never-played tracks from Rediscover Favorites', () => {
+    const now = Date.now();
+    const mixes = generateSmartMixes([
+      { id: 'played', title: 'Played', artist: 'A', album: 'Al', duration: 100, url: '/p', addedAt: now, playCount: 5, lastPlayed: now - 100 * DAY_MS },
+      { id: 'never', title: 'Never', artist: 'A', album: 'Al', duration: 100, url: '/n', addedAt: now, playCount: 9, lastPlayed: 0 },
+    ]);
+    expect(mixes.find(m => m.id === 'rediscover')!.songIds).toEqual(['played']);
+  });
+
+  it('breaks equal-score ties by library order for heavy rotation', () => {
+    const now = Date.now();
+    const songs: Song[] = Array.from({ length: 60 }, (_, i) => ({
+      id: `tie-${i}`,
+      title: `Tie ${i}`,
+      artist: 'A',
+      album: 'Al',
+      duration: 100,
+      url: `/tie/${i}`,
+      addedAt: now - i,
+      playCount: 7,
+      lastPlayed: now - DAY_MS,
+    }));
+    const heavy = generateSmartMixes(songs).find(m => m.id === 'heavy-rotation')!;
+    expect(heavy.songIds).toHaveLength(50);
+    expect(heavy.songIds[0]).toBe('tie-0');
+    expect(heavy.songIds[49]).toBe('tie-49');
+  });
+
   it('omits workout and focus mixes when matches do not exceed 5', () => {
     const mixes = generateSmartMixes([
       {

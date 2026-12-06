@@ -23,7 +23,7 @@
 
 import React from 'react';
 import type { AlbumMetadataPatch } from '../types';
-import { Song, Playlist, SmartMix, ArtistMetadata, AlbumMetadata, SpotifyProfile, LogEntry, AudioSettings, VisualizerMode, ContextMenuType, MilkdropSettings, HomeLayoutVariant, PlaybackContext } from '../types';
+import { Song, Playlist, SmartMix, ArtistMetadata, AlbumMetadata, SpotifyProfile, LogEntry, AudioSettings, VisualizerMode, ContextMenuType, MilkdropSettings, HomeLayoutVariant, PlaybackContext, SidebarPreferences } from '../types';
 import { SmartPlaylistFilter, SmartPlaylistSource, SmartPlaylistValidation, DJPersona, DJSetPlan, DJPhaseResult, DJNarration } from '../services/api';
 import type { PartyStageLayout, VisualizerScene } from '../lib/visualizerScenes';
 
@@ -327,6 +327,7 @@ export interface UISlice {
   isNowPlayingOpen: boolean;
   showSmartMixes: boolean;
   homeLayoutVariant: HomeLayoutVariant;
+  sidebarPreferences: SidebarPreferences;
   hasCompletedSetup: boolean;
   isPartyMode: boolean; // Fullscreen immersive mode with minimal UI
   isSkinnyMode: boolean;
@@ -352,6 +353,8 @@ export interface UISlice {
   setNowPlayingOpen: (isOpen: boolean) => void;
   setShowSmartMixes: (show: boolean) => void;
   setHomeLayoutVariant: (variant: HomeLayoutVariant) => void;
+  setSidebarPreferences: (preferences: SidebarPreferences) => void;
+  resetSidebarPreferences: () => void;
   setHasCompletedSetup: (completed: boolean) => void;
   setPartyMode: (enabled: boolean) => void;
   togglePartyMode: () => void;

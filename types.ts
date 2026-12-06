@@ -28,7 +28,7 @@
  * @module types
  */
 
-export type PlaybackContext = 'ai_dj' | 'album' | 'playlist' | 'queue' | 'search' | 'spotify' | 'artist' | 'liked' | 'smart_mix';
+export type PlaybackContext = 'ai_dj' | 'album' | 'playlist' | 'queue' | 'search' | 'spotify' | 'artist' | 'liked' | 'smart_mix' | 'podcast';
 
 export type AlbumMetadataPatch = Partial<Pick<Song, 'album' | 'albumArtist' | 'artist' | 'year' | 'genre'>>;
 
@@ -88,7 +88,20 @@ export interface Song {
 
   // Catalog origin. Plex tracks continue to use the normal playback URL; this
   // metadata is only for source-aware UI such as AI DJ.
-  source?: 'local' | 'plex';
+  source?: 'local' | 'plex' | 'podcast';
+  // Podcast episodes are transient shared-player queue entries, never songs
+  // persisted in the music catalog. Their progress remains in podcast tables.
+  podcastEpisodeId?: string;
+  podcastFeedId?: string;
+  podcastResumeMs?: number;
+  podcastListenedMs?: number;
+  podcastProgressRevision?: number;
+  podcastIsPlayed?: boolean;
+  podcastDefaultSpeed?: number;
+  podcastSkipIntroSeconds?: number;
+  podcastSkipOutroSeconds?: number;
+  podcastHasChapters?: boolean;
+  podcastHasTranscript?: boolean;
   sourceName?: string;
   stemStatus?: 'none' | 'discovered' | 'validating' | 'ready' | 'stale' | 'invalid' | 'unavailable';
 }
@@ -189,6 +202,22 @@ export enum ContextMenuType {
 }
 
 export type HomeLayoutVariant = 'shelves' | 'coverWall' | 'dashboard';
+
+/**
+ * Sidebar navigation customization.
+ *
+ * - `hiddenItems`: item ids the user has chosen to hide.
+ * - `groupOrder`: ordering of sidebar group ids (top to bottom).
+ * - `itemOrder`: per-group ordering of item ids, keyed by group id.
+ *
+ * Missing keys fall back to the canonical defaults defined in
+ * `lib/sidebarNav.ts`, so partial/legacy persisted values stay valid.
+ */
+export interface SidebarPreferences {
+  hiddenItems: string[];
+  groupOrder: string[];
+  itemOrder: Record<string, string[]>;
+}
 
 // --- Audio Enhancement Types ---
 

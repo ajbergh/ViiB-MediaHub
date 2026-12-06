@@ -7,6 +7,7 @@
  * Includes typed failures, fuzzy artist/album matching, and legacy OAuth helpers.
  */
 
+import { parseRetryAfterSeconds } from '../lib/retryAfter';
 import { backendSpotifyFetch, assertSpotifySession, SpotifySessionChangedError, throwIfSpotifyRequestAborted } from './spotifyBackend';
 import { ArtistMetadata, AlbumMetadata, SpotifyProfile } from '../types';
 import { useStore } from '../store';
@@ -312,11 +313,8 @@ export const SpotifyService = {
                 }
                 
                 if (res.status === 429) {
-                    const retryAfter = res.headers.get('Retry-After');
-                    throw new SpotifyRateLimitError(
-                        'Rate limited while fetching profile',
-                        retryAfter ? parseInt(retryAfter) : 60
-                    );
+                    throw new SpotifyRateLimitError('Rate limited while fetching profile',
+                        parseRetryAfterSeconds(res.headers.get('Retry-After')));
                 }
                 
                 if (res.ok) {
@@ -346,11 +344,8 @@ export const SpotifyService = {
                 const res = await backendSpotifyFetch(`${API_BASE}/search?q=${query}&type=artist&limit=3`);
 
                 if (res.status === 429) {
-                    const retryAfter = res.headers.get('Retry-After');
-                    throw new SpotifyRateLimitError(
-                        'Rate limited while searching artist',
-                        retryAfter ? parseInt(retryAfter) : 60
-                    );
+                    throw new SpotifyRateLimitError('Rate limited while searching artist',
+                        parseRetryAfterSeconds(res.headers.get('Retry-After')));
                 }
 
                 if (!res.ok) {
@@ -398,11 +393,8 @@ export const SpotifyService = {
                 const res = await backendSpotifyFetch(`${API_BASE}/search?q=${encodeURIComponent(query)}&type=album&limit=5`);
 
                 if (res.status === 429) {
-                    const retryAfter = res.headers.get('Retry-After');
-                    throw new SpotifyRateLimitError(
-                        'Rate limited while searching album',
-                        retryAfter ? parseInt(retryAfter) : 60
-                    );
+                    throw new SpotifyRateLimitError('Rate limited while searching album',
+                        parseRetryAfterSeconds(res.headers.get('Retry-After')));
                 }
 
                 if (!res.ok) {
@@ -423,11 +415,8 @@ export const SpotifyService = {
                 const fullAlbumRes = await backendSpotifyFetch(`${API_BASE}/albums/${album.id}`);
 
                 if (fullAlbumRes.status === 429) {
-                    const retryAfter = fullAlbumRes.headers.get('Retry-After');
-                    throw new SpotifyRateLimitError(
-                        'Rate limited while fetching album details',
-                        retryAfter ? parseInt(retryAfter) : 60
-                    );
+                    throw new SpotifyRateLimitError('Rate limited while fetching album details',
+                        parseRetryAfterSeconds(fullAlbumRes.headers.get('Retry-After')));
                 }
 
                 if (!fullAlbumRes.ok) {
@@ -489,11 +478,8 @@ export const SpotifyService = {
                 const res = await backendSpotifyFetch(`${API_BASE}/search?${params.toString()}`, options.signal);
 
                 if (res.status === 429) {
-                    const retryAfter = res.headers.get('Retry-After');
-                    throw new SpotifyRateLimitError(
-                        'Rate limited during search',
-                        retryAfter ? parseInt(retryAfter) : 60
-                    );
+                    throw new SpotifyRateLimitError('Rate limited during search',
+                        parseRetryAfterSeconds(res.headers.get('Retry-After')));
                 }
 
                 if (!res.ok) {
@@ -568,11 +554,8 @@ export const SpotifyService = {
                 const res = await backendSpotifyFetch(`${API_BASE}/me/player/recently-played?limit=${limit}${offset ? `&offset=${offset}` : ''}`);
 
                 if (res.status === 429) {
-                    const retryAfter = res.headers.get('Retry-After');
-                    throw new SpotifyRateLimitError(
-                        'Rate limited while fetching recently played',
-                        retryAfter ? parseInt(retryAfter) : 60
-                    );
+                    throw new SpotifyRateLimitError('Rate limited while fetching recently played',
+                        parseRetryAfterSeconds(res.headers.get('Retry-After')));
                 }
 
                 if (res.status === 401) {
@@ -611,11 +594,8 @@ export const SpotifyService = {
                 const res = await backendSpotifyFetch(`${API_BASE}/me/albums?${params.toString()}`);
 
                 if (res.status === 429) {
-                    const retryAfter = res.headers.get('Retry-After');
-                    throw new SpotifyRateLimitError(
-                        'Rate limited while fetching saved albums',
-                        retryAfter ? parseInt(retryAfter) : 60
-                    );
+                    throw new SpotifyRateLimitError('Rate limited while fetching saved albums',
+                        parseRetryAfterSeconds(res.headers.get('Retry-After')));
                 }
 
                 if (res.status === 401) {
@@ -654,11 +634,8 @@ export const SpotifyService = {
                 const res = await backendSpotifyFetch(`${API_BASE}/me/playlists?${params.toString()}`);
 
                 if (res.status === 429) {
-                    const retryAfter = res.headers.get('Retry-After');
-                    throw new SpotifyRateLimitError(
-                        'Rate limited while fetching saved playlists',
-                        retryAfter ? parseInt(retryAfter) : 60
-                    );
+                    throw new SpotifyRateLimitError('Rate limited while fetching saved playlists',
+                        parseRetryAfterSeconds(res.headers.get('Retry-After')));
                 }
 
                 if (res.status === 401) {
@@ -700,11 +677,8 @@ export const SpotifyService = {
                 const res = await backendSpotifyFetch(`${API_BASE}/artists/${artistId}/top-tracks?market=${market}`);
 
                 if (res.status === 429) {
-                    const retryAfter = res.headers.get('Retry-After');
-                    throw new SpotifyRateLimitError(
-                        'Rate limited while fetching artist top tracks',
-                        retryAfter ? parseInt(retryAfter) : 60
-                    );
+                    throw new SpotifyRateLimitError('Rate limited while fetching artist top tracks',
+                        parseRetryAfterSeconds(res.headers.get('Retry-After')));
                 }
 
                 if (res.status === 401) {
@@ -745,11 +719,8 @@ export const SpotifyService = {
                 const res = await backendSpotifyFetch(`${API_BASE}/artists/${artistId}`);
 
                 if (res.status === 429) {
-                    const retryAfter = res.headers.get('Retry-After');
-                    throw new SpotifyRateLimitError(
-                        'Rate limited while fetching artist',
-                        retryAfter ? parseInt(retryAfter) : 60
-                    );
+                    throw new SpotifyRateLimitError('Rate limited while fetching artist',
+                        parseRetryAfterSeconds(res.headers.get('Retry-After')));
                 }
 
                 if (!res.ok) {

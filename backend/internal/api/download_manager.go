@@ -842,7 +842,9 @@ func (dm *DownloadManager) processQueue() {
 		select {
 		case <-dm.ctx.Done():
 			dmLog("Queue processor stopped")
-			close(dm.workChan) // Signal workers to stop
+			// Workers select on dm.ctx.Done() too, so closing the channel here
+			// would race with a worker draining a buffered job and panic on
+			// "send on closed channel". Cancellation is the single stop signal.
 			return
 		case <-ticker.C:
 			dm.dispatchDownloads()

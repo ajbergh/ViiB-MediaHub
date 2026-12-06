@@ -24,7 +24,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router';
 import { ArrowLeft, Play, MoreHorizontal, Loader2, Clock, ExternalLink, Download, Shuffle, ListPlus, CheckCircle, Music, RotateCcw } from 'lucide-react';
 import { useStore } from '../store';
-import { formatTime } from '../utils';
+import { formatTime , shuffleArray } from '../utils';
 import { SpotifyAuthError, SpotifyRateLimitError, SpotifyApiError } from '../lib/spotifyErrors';
 import api from '../services/api';
 import { spotifyAlbumToSongs, spotifyTrackToSong } from '../lib/spotifyHelpers';
@@ -119,7 +119,7 @@ export const SpotifyAlbumDetail: React.FC = () => {
   const handleShuffleAlbum = () => {
     if (mediaDisabled) return;
     if (!album || albumSongs.length === 0) return;
-    const shuffled = [...albumSongs].sort(() => Math.random() - 0.5);
+    const shuffled = shuffleArray(albumSongs);
     playSong(shuffled[0], shuffled);
     addLog('info', `🔀 Shuffling album: ${album.name}`);
   };

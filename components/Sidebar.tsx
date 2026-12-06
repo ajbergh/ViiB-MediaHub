@@ -12,14 +12,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import {
-  Home, Music, Disc, Mic2, ListMusic, Tags,
-  Download, Search, Settings, Library, Sparkles, Loader2,
-  ChevronLeft, ChevronRight, BarChart3, Heart, Disc3, Copy, X, Gauge
+  Home, Search, Disc3, Library, Sparkles,
+  Loader2, ChevronLeft, ChevronRight, X, Gauge
 } from 'lucide-react';
 import { useStore } from '../store';
 import { jobsV2, type OperationJob } from '../services/jobsV2';
 import { useIsMobile } from '../hooks/useMediaQuery';
-import { SpotifyIcon } from './icons/SpotifyIcon';
+import {
+  SIDEBAR_NAV_GROUPS,
+  normalizeSidebarPreferences,
+  type SidebarNavGroup,
+  type SidebarNavItem,
+} from '../lib/sidebarNav';
 import SmallLogo from './icons/Icon_1_clear-high-res.png';
 
 interface SidebarItemProps {
@@ -97,6 +101,19 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onMobileCl
   const isDJRoute = location.pathname === '/dj';
   const effectiveCollapsed = isMobile ? false : (collapsed || isDJRoute);
   const activeAnalysisJob = jobs.find((job) => job.type === 'analyze_tracks' && job.status === 'running');
+
+  const sidebarPreferences = useStore(state => state.sidebarPreferences);
+  const normalizedPreferences = normalizeSidebarPreferences(sidebarPreferences);
+  const hiddenItems = normalizedPreferences.hiddenItems;
+  const visibleGroups = normalizedPreferences.groupOrder
+    .map(groupId => SIDEBAR_NAV_GROUPS.find(group => group.id === groupId))
+    .filter((group): group is SidebarNavGroup => Boolean(group))
+    .map(group => ({
+      ...group,
+      items: (normalizedPreferences.itemOrder[group.id] ?? group.items.map(item => item.id))
+        .map(itemId => group.items.find(item => item.id === itemId))
+        .filter((item): item is SidebarNavItem => Boolean(item)),
+    }));
 
   useEffect(() => {
     const controller = new AbortController();
@@ -202,42 +219,36 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onMobileCl
 
         {/* Scrollable Library Sections */}
         <div className="flex-1 overflow-y-auto px-2 pb-2 space-y-2">
-          {/* Browse Library */}
-          <div className="space-y-0.5">
-            <SidebarItem to="/songs" icon={Music} label="Songs" collapsed={effectiveCollapsed} onNavigate={onMobileClose} />
-            <SidebarItem to="/albums" icon={Disc} label="Albums" collapsed={effectiveCollapsed} onNavigate={onMobileClose} />
-            <SidebarItem to="/artists" icon={Mic2} label="Artists" collapsed={effectiveCollapsed} onNavigate={onMobileClose} />
-            <SidebarItem to="/genres" icon={Tags} label="Genres" collapsed={effectiveCollapsed} onNavigate={onMobileClose} />
-            <SidebarItem to="/playlists" icon={ListMusic} label="Playlists" collapsed={effectiveCollapsed} onNavigate={onMobileClose} />
-          </div>
-
-          {/* Collections */}
-          <div className="space-y-0.5">
-            {!effectiveCollapsed && (
-              <div className="px-3 pt-1 pb-1 text-[11px] font-bold uppercase tracking-wider text-text-subtle">
-                Collections
+          {visibleGroups.map((group, groupIndex) => {
+            const visibleItems = group.items.filter(item => !hiddenItems.includes(item.id));
+            if (visibleItems.length === 0) return null;
+            const isFirstVisibleGroup = visibleGroups
+              .slice(0, groupIndex)
+              .every(earlier => earlier.items.every(item => hiddenItems.includes(item.id)));
+            return (
+              <div key={group.id} className="space-y-0.5">
+                {!isFirstVisibleGroup && !effectiveCollapsed && (
+                  <div className="px-3 pt-1 pb-1 text-[11px] font-bold uppercase tracking-wider text-text-subtle">
+                    {group.label}
+                  </div>
+                )}
+                {!isFirstVisibleGroup && effectiveCollapsed && (
+                  <div className="my-1 border-t border-surface-border mx-2" role="separator" />
+                )}
+                {visibleItems.map(item => (
+                  <SidebarItem
+                    key={item.id}
+                    to={item.to}
+                    icon={item.icon}
+                    label={item.label}
+                    badge={item.badgeKey === 'downloadCount' ? downloadCount : undefined}
+                    collapsed={effectiveCollapsed}
+                    onNavigate={onMobileClose}
+                  />
+                ))}
               </div>
-            )}
-            {effectiveCollapsed && <div className="my-1 border-t border-surface-border mx-2" role="separator" />}
-            <SidebarItem to="/liked" icon={Heart} label="Liked Songs" collapsed={effectiveCollapsed} onNavigate={onMobileClose} />
-            <SidebarItem to="/liked-albums" icon={Disc} label="Liked Albums" collapsed={effectiveCollapsed} onNavigate={onMobileClose} />
-            <SidebarItem to="/smart-playlists" icon={Sparkles} label="AI Smart Mix" collapsed={effectiveCollapsed} onNavigate={onMobileClose} />
-          </div>
-
-          {/* Services & Utilities */}
-          <div className="space-y-0.5">
-            {!effectiveCollapsed && (
-              <div className="px-3 pt-1 pb-1 text-[11px] font-bold uppercase tracking-wider text-text-subtle">
-                Workspace
-              </div>
-            )}
-            {effectiveCollapsed && <div className="my-1 border-t border-surface-border mx-2" role="separator" />}
-            <SidebarItem to="/spotify" icon={SpotifyIcon} label="Spotify" collapsed={effectiveCollapsed} onNavigate={onMobileClose} />
-            <SidebarItem to="/downloads" icon={Download} label="Downloads" badge={downloadCount} collapsed={effectiveCollapsed} onNavigate={onMobileClose} />
-            <SidebarItem to="/stats" icon={BarChart3} label="Stats" collapsed={effectiveCollapsed} onNavigate={onMobileClose} />
-            <SidebarItem to="/duplicates" icon={Copy} label="Duplicates" collapsed={effectiveCollapsed} onNavigate={onMobileClose} />
-            <SidebarItem to="/settings" icon={Settings} label="Settings" collapsed={effectiveCollapsed} onNavigate={onMobileClose} />
-          </div>
+            );
+          })}
         </div>
 
         {/* Status Footer (only rendered or compact when active) */}
