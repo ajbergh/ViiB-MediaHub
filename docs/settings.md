@@ -16,6 +16,7 @@ The Settings page provides full configuration for all aspects of ViiB MediaHub.
 | [Integrations & Spotify](#integrations--spotify) | Downloads, conversion, Spotify, and Last.FM |
 | [AI & Enrichment](#ai--enrichment) | AI provider, semantic retrieval, and metadata enrichment |
 | [Appearance & Now Playing](#appearance--now-playing) | Home layout, Smart Mix visibility, and player presentation |
+| [Navigation](#navigation) | Hide, show, and reorder sidebar menu items and sections |
 | [System & Logs](#system--logs) | System information, support tools, and the in-app debug log |
 
 ---
@@ -85,6 +86,19 @@ Controls how the [Home](home.md) page is presented.
 | Now Playing visuals | Visualizer mode, artwork opacity, fullscreen background, and fullscreen opacity |
 
 Home layout choices persist across reloads.
+
+---
+
+## Navigation
+
+Customize the Sidebar to match what you use. Open **Settings → Navigation** to:
+
+- **Hide or show** any menu item (for example, hide **Podcasts** if you don't listen to podcasts). Use the eye toggle beside each item; hidden items are dimmed.
+- **Reorder items** within a section using the up/down arrows.
+- **Reorder the sections** themselves (**Your Library**, **Collections**, **Workspace**) with the section-level arrows.
+- **Reset to default** to restore the original items and ordering (disabled when already at the default).
+
+Changes apply immediately and persist across reloads. Hiding an item only removes it from the Sidebar; the underlying page stays reachable by its URL.
 
 ---
 

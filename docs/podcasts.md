@@ -6,7 +6,7 @@
 
 ## What you can do on this branch
 
-- Open **Podcasts** from the Sidebar without connecting Spotify or enabling podcast refresh.
+- Open **Podcasts** from the Sidebar's **Your Library** section without connecting Spotify or enabling podcast refresh. If you don&apos;t use podcasts, you can hide the menu item in **Settings → Navigation**.
 - **Discover podcasts (`/podcasts/discover`)**: Search and browse trending shows via Podcast Index out of the box on builds bundled with Podcast Index credentials (or optionally configure your own encrypted API key and secret in **Settings → Integrations & Spotify**), preview RSS episodes before following, or paste any public HTTPS RSS URL directly.
 - Follow a supported **public HTTPS RSS 2.0** feed by pasting its URL; preview its title and first episodes before following.
 - Triage across shows in **Podcasts → Episodes** (`Inbox`, `Starred`, `In Progress`, `Played`, `Archived`, `All`) with cross-show local search, Star/Archive/Played controls, and a durable **Podcasts → Queue** tab that can be reordered and played into the shared ViiB player.
@@ -45,9 +45,9 @@
 
 ### Automatic downloads for new episodes
 
-On an individual followed show, the **Automatic episode downloads** setting is **off by default**. Enable it and choose whether to save the **newest 1, 2 or 3 episodes** first discovered on each successful future feed refresh. It will **not download existing back-catalog episodes** or change listening history. ViiB caps pending work at 3 per show and 12 across all podcasts; full queues skip newly discovered episodes rather than backfilling them later. The existing private one-at-a-time worker still enforces file size, storage and network safety restrictions. To turn off future automatic downloads, uncheck the setting; already downloaded files remain until you explicitly remove them. This feature requires the separate **Enable feed refresh (early access)** option to be on, and it remains unqualified on real native platforms.
+On an individual followed show, the **Automatic episode downloads** setting is **off by default**. Enable it and choose whether to save the **newest 1, 2 or 3 episodes** first discovered on each successful future feed refresh. It will **not download existing back-catalog episodes** or change listening history. ViiB caps pending work at 3 per show and 12 across all podcasts; full queues skip newly discovered episodes rather than backfilling them later. The existing private one-at-a-time worker still enforces file size, storage and network safety restrictions. To turn off future automatic downloads, uncheck the setting; already downloaded files remain until you explicitly remove them. This feature requires the separate **Enable feed refresh** option to be on, and it remains unqualified on real native platforms.
 
-Following and playback do not require the optional refresh setting. The **Enable feed refresh (early access)** control on each show toggles the existing global `podcasts_preview_enabled` opt-in. When enabled, the dedicated worker can periodically check public followed feeds with conditional GET and retry/backoff; **Refresh feed** requests an asynchronous refresh. Disable the setting to stop automatic publisher polling. A refresh may take time and should preserve existing episode progress under known GUID identities.
+Following and playback do not require the optional refresh setting. The **Enable feed refresh** control on each show (and the **Automatic Podcast Feed Refresh** toggle in **Settings → Integrations & Spotify**) both drive the same global `podcasts_preview_enabled` opt-in. When enabled, the dedicated worker can periodically check public followed feeds with conditional GET and retry/backoff; **Refresh feed** requests an asynchronous refresh. Disable the setting to stop automatic publisher polling. A refresh may take time and should preserve existing episode progress under known GUID identities.
 
 ## OPML portability
 

@@ -2580,7 +2580,7 @@ export const PodcastShow: React.FC = () => {
                   <div className="flex items-center gap-3">
                     <ToggleSwitch
                       id="podcast-enable-feed-refresh"
-                      aria-label="Enable feed refresh (early access)"
+                      aria-label="Enable feed refresh"
                       checked={autoRefreshEnabled}
                       disabled={autoRefreshSaving}
                       onChange={checked => void changeAutoRefresh(checked)}
@@ -2589,7 +2589,7 @@ export const PodcastShow: React.FC = () => {
                       htmlFor="podcast-enable-feed-refresh"
                       className="cursor-pointer text-sm text-text-secondary"
                     >
-                      Enable feed refresh (early access)
+                      Enable feed refresh
                     </label>
                   </div>
                   <p className="text-xs text-text-subtle">

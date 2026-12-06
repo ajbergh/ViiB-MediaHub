@@ -90,10 +90,13 @@ remain open roadmap items and must not be marked complete.
   separately from `operation_jobs`: a serial, cancelable RSS polling worker
   with durable SQLite leases, conditional requests, bounded retry and explicit
   shutdown. This does not yet certify high-scale or multiple-instance behavior.
-- `Podcasts` is a **permanent left-sidebar item** and `/podcasts` is available
-  without enabling a feature flag. Public RSS preview/following, local show
-  detail and paginated episode browsing are exposed as **Early Access**. No
-  unfinished player, directory search or download buttons are presented.
+- `Podcasts` is a **permanent left-sidebar item** (in the **Your Library**
+  section) and `/podcasts` is available without enabling a feature flag. Users
+  who do not use podcasts can hide the item via **Settings → Navigation**;
+  hiding it does not remove the `/podcasts` route. Public RSS preview/following,
+  local show detail and paginated episode browsing are exposed as
+  **Early Access**. No unfinished player, directory search or download buttons
+  are presented.
 - Episode progress now has private DB read/update primitives with optimistic revision checks. The player completion threshold, write throttling and single-owner audio session remain future decisions; these methods alone do not imply a working player.
 - The backend setting `podcasts_preview_enabled` is retained as a
   backwards-compatible, default-off opt-in for **background and manual feed

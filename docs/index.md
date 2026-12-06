@@ -36,7 +36,7 @@ Spotify remains a separate integration: Free/unknown-plan sessions can browse, w
 | [Downloads](downloads.md) | Spotify download queue and status |
 | [Duplicates](duplicates.md) | Duplicate-track review and ignore state |
 | [Stats](stats.md) | Listening history and statistics across ViiB catalog playback |
-| [Settings](settings.md) | Library sources, library operations, playback, integrations, AI, appearance, and system configuration |
+| [Settings](settings.md) | Library sources, library operations, playback, integrations, AI, appearance, navigation, and system configuration |
 | [Library Operations](library-operations.md) | Track analysis, metadata operations, diagnostics, repair, backup, and staged restore |
 | [Player](player.md) | Source-transparent playback, queue, EQ, visualizer, and Now Playing |
 | [Keyboard Shortcuts](keyboard-shortcuts.md) | Keyboard shortcut reference |
