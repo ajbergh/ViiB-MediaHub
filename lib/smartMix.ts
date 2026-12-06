@@ -61,7 +61,8 @@ class TopMixHeap {
             return;
         }
 
-        if (score <= this.heap[0].score) return;
+        if (score <= this.heap[0].score
+            && (score < this.heap[0].score || index >= this.heap[0].index)) return;
 
         this.heap[0] = { id, score, index };
         let idx = 0;
@@ -131,7 +132,9 @@ export const generateSmartMixes = (songs: Song[]): SmartMix[] => {
         if (playCount > 0 && lastPlayed > cutoff90) {
             heavyHeap.push(song.id, playCount, i);
         }
-        if (playCount > 2 && lastPlayed < cutoff30) {
+        // `lastPlayed === 0` means "never played", which must not count as
+        // "not heard in 30 days" for a rediscover candidate.
+        if (playCount > 2 && lastPlayed > 0 && lastPlayed < cutoff30) {
             rediscoverHeap.push(song.id, playCount, i);
         }
         freshHeap.push(song.id, song.addedAt, i);

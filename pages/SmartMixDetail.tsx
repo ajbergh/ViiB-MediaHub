@@ -19,7 +19,7 @@ import React, { useCallback, useId, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { useStore, useAlbumCovers } from '../store';
 import { Play, Clock, ArrowLeft, MoreHorizontal, Sparkles, Shuffle, Save } from 'lucide-react';
-import { formatTime } from '../utils';
+import { formatTime, shuffleArray } from '../utils';
 import { ContextMenuType } from '../types';
 import { indexPlaylistSongs, resolvePlaylistSongs } from '../lib/playlistContents';
 import { useFocusTrap } from '../hooks/useFocusTrap';
@@ -163,7 +163,7 @@ export const SmartMixDetail: React.FC = () => {
                         type="button"
                         onClick={() => {
                             // Shuffle play
-                            const shuffled = [...mixSongs].sort(() => 0.5 - Math.random());
+                            const shuffled = shuffleArray(mixSongs);
                             if (shuffled.length > 0) playSong(shuffled[0], shuffled);
                         }}
                         className="text-text-secondary hover:text-white transition-all duration-200 flex items-center gap-2 font-bold text-sm bg-white/10 px-4 py-2 min-h-[36px] rounded-full hover:bg-white/20"

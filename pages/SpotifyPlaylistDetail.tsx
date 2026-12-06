@@ -25,7 +25,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router';
 import { ArrowLeft, Play, MoreHorizontal, Loader2, Clock, ExternalLink, Download, Shuffle, ListPlus, Music, RotateCcw } from 'lucide-react';
 import { useStore } from '../store';
-import { formatTime } from '../utils';
+import { formatTime , shuffleArray } from '../utils';
+import { parseRetryAfterSeconds } from '../lib/retryAfter';
 import { SpotifyAuthError, SpotifyRateLimitError, SpotifyApiError } from '../lib/spotifyErrors';
 import { spotifyPlaylistToSongs, spotifyTrackToSong } from '../lib/spotifyHelpers';
 import { ContextMenuType } from '../types';
@@ -96,7 +97,7 @@ export const SpotifyPlaylistDetail: React.FC = () => {
   const handleShufflePlaylist = () => {
     if (mediaDisabled) return;
     if (!playlist || playlistSongs.length === 0) return;
-    const shuffled = [...playlistSongs].sort(() => Math.random() - 0.5);
+    const shuffled = shuffleArray(playlistSongs);
     playSong(shuffled[0], shuffled);
     addLog('info', `🔀 Shuffling playlist: ${playlist.name}`);
   };
@@ -158,10 +159,9 @@ export const SpotifyPlaylistDetail: React.FC = () => {
         const response = await backendSpotifyFetch(`/playlists/${id}`);
 
         if (response.status === 429) {
-          const retryAfter = response.headers.get('Retry-After');
           throw new SpotifyRateLimitError(
             'Rate limited while fetching playlist',
-            retryAfter ? parseInt(retryAfter) : 60
+            parseRetryAfterSeconds(response.headers.get('Retry-After'))
           );
         }
 

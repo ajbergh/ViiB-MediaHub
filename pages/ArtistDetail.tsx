@@ -10,7 +10,7 @@ import React, { useMemo, useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { useStore, useAlbums } from '../store';
 import { Play, ArrowLeft, User, MoreHorizontal, ExternalLink, Shuffle, Disc } from 'lucide-react';
-import { generateGradient, coverBackground } from '../utils';
+import { generateGradient, coverBackground, shuffleArray } from '../utils';
 import { ContextMenuType } from '../types';
 import { isPlexSourcePath, resolveAlbumArtwork } from '../lib/artwork';
 import { splitArtistNames } from '../lib/artistNames';
@@ -113,7 +113,7 @@ export const ArtistDetail: React.FC = () => {
 
     const handleShuffle = () => {
         if (artistSongs.length > 0) {
-            const shuffled = [...artistSongs].sort(() => Math.random() - 0.5);
+            const shuffled = shuffleArray(artistSongs);
             playSong(shuffled[0], shuffled);
         }
     };

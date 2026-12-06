@@ -20,6 +20,7 @@
  */
 
 import { Song } from './types';
+import { generateId } from './utils';
 import { managedObjectUrls } from './lib/playbackLifecycle';
 
 let worker: Worker | null = null;
@@ -66,8 +67,6 @@ function getWorker() {
     }
     return worker;
 }
-
-const generateId = () => Math.random().toString(36).substr(2, 9);
 
 /**
  * Parses a song using a Web Worker to avoid blocking the main thread.

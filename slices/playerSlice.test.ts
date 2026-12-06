@@ -69,6 +69,29 @@ describe('playback ownership',()=>{
   state.playQueueItem(2);await Promise.resolve();expect(state.currentSongIndex).toBe(2);
   const pending=state.retryStream(); await pending;expect(state.currentSongIndex).toBe(2);
  });
+ it('keeps the playing track selected when reordering the queue',()=>{
+  const state=setup(),queue=[song('a'),song('b'),song('c'),song('d')];
+  state.queue=queue;state.currentSongIndex=2;state.currentSong=queue[2];
+  state.reorderQueue(0,3);
+  expect(state.queue.map((s:Song)=>s.id)).toEqual(['b','c','d','a']);
+  expect(state.currentSongIndex).toBe(1);
+  state.reorderQueue(1,2);
+  expect(state.queue.map((s:Song)=>s.id)).toEqual(['b','d','c','a']);
+  expect(state.currentSongIndex).toBe(2);
+  state.reorderQueue(3,0);
+  expect(state.queue.map((s:Song)=>s.id)).toEqual(['a','b','d','c']);
+  expect(state.currentSongIndex).toBe(3);
+ });
+ it('ignores a no-op reorder and out-of-range indices',()=>{
+  const state=setup(),queue=[song('a'),song('b')];
+  state.queue=queue;state.currentSongIndex=1;state.currentSong=queue[1];
+  state.reorderQueue(1,1);
+  expect(state.queue.map((s:Song)=>s.id)).toEqual(['a','b']);
+  state.reorderQueue(-1,0);
+  state.reorderQueue(0,9);
+  expect(state.queue.map((s:Song)=>s.id)).toEqual(['a','b']);
+  expect(state.currentSongIndex).toBe(1);
+ });
  it('cancels a delayed retry after a newer selection or pause',async()=>{
   vi.useFakeTimers();const state=setup();await state.playSong(song('a'));const pending=state.retryStream();
   await state.playSong(song('b'));await vi.advanceTimersByTimeAsync(1000);await pending;expect(state.currentSong.id).toBe('b');

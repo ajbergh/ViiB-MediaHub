@@ -2873,6 +2873,7 @@ export class DJAudioEngine {
   // ============================================================================
 
   private startPositionTracking(): void {
+    if (this.animationFrameId !== null || this.positionIdleTimer !== null) return;
     this.loopTrackingActive = true;
     this.loopWorkerFailed = false;
     this.loopStoreUnsubscribe?.();
@@ -2904,8 +2905,14 @@ export class DJAudioEngine {
         this.onPositionUpdate?.('B', positionB);
       }
       if (positionA !== undefined || positionB !== undefined) storeState.setDeckPositions(positionA, positionB);
+      // Clear the RAF handle first: onPositionUpdate can synchronously re-enter
+      // startPositionTracking, and a stale non-null id would block the new loop.
+      if (this.animationFrameId !== null) {
+        cancelAnimationFrame(this.animationFrameId);
+        this.animationFrameId = null;
+      }
       if (aPaused && !aScratch && bPaused && !bScratch) {
-        this.positionIdleTimer = setTimeout(() => { this.animationFrameId = requestAnimationFrame(updatePositions); }, 250);
+        this.positionIdleTimer = setTimeout(() => { this.positionIdleTimer = null; this.animationFrameId = requestAnimationFrame(updatePositions); }, 250);
       } else this.animationFrameId = requestAnimationFrame(updatePositions);
     };
     this.animationFrameId = requestAnimationFrame(updatePositions);

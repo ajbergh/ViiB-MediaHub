@@ -19,7 +19,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { SpotifyArtistLinks } from '../components/SpotifyArtistLinks';
 import { Link, useNavigate } from 'react-router';
 import { LogOut, ExternalLink, CheckCircle, Search as SearchIcon, Loader2, Play, MoreHorizontal, User, Music, Shuffle, ListPlus, Download, Mic2, Disc, ListMusic } from 'lucide-react';
-import { formatTime } from '../utils';
+import { formatTime, shuffleArray } from '../utils';
 import { useStore } from '../store';
 import { SpotifyService } from '../services/spotifyService';
 import { SpotifyAuthError, SpotifyRateLimitError, SpotifyApiError } from '../lib/spotifyErrors';
@@ -646,7 +646,7 @@ export const Spotify: React.FC = () => {
 
             if (songs.length > 0) {
                 // Shuffle the songs array
-                const shuffled = [...songs].sort(() => Math.random() - 0.5);
+                const shuffled = shuffleArray(songs);
                 playSong(shuffled[0], shuffled);
                 addLog('info', `🔀 Shuffling album: ${album.name} (${songs.length} tracks)`);
             } else {
@@ -673,7 +673,7 @@ export const Spotify: React.FC = () => {
             if (tracks && tracks.length > 0) {
                 const songs = spotifyTracksToSongs(tracks);
                 // Shuffle the songs array
-                const shuffled = [...songs].sort(() => Math.random() - 0.5);
+                const shuffled = shuffleArray(songs);
                 playSong(shuffled[0], shuffled);
                 addLog('info', `🔀 Shuffling playlist: ${playlist.name} (${songs.length} tracks)`);
             } else {
@@ -769,7 +769,7 @@ export const Spotify: React.FC = () => {
             
             if (topTracksData?.tracks && topTracksData.tracks.length > 0) {
                 const songs = spotifyTracksToSongs(topTracksData.tracks);
-                const shuffled = [...songs].sort(() => Math.random() - 0.5);
+                const shuffled = shuffleArray(songs);
                 playSong(shuffled[0], shuffled);
                 addLog('info', `🔀 Shuffling ${artist.name}'s top tracks (${songs.length} tracks)`);
             } else {

@@ -34,6 +34,7 @@ import { backendService } from '../services/backendService';
 import { libraryOperationsV2 } from '../services/libraryOperationsV2';
 import api, { ApiAlbumMetadata, ApiArtistMetadata } from '../services/api';
 import { Playlist, Song, AlbumMetadata, ArtistMetadata } from '../types';
+import { generateId } from '../utils';
 import { affectsSmartMixes, catalogDeltas, compareLibraryText, LibraryIndex, patchCatalogSong, patchCatalogSongs, rebaseCatalogDelta } from '../lib/libraryIndex';
 import { libraryV2, LibraryResnapshotRequired } from '../services/libraryV2';
 
@@ -380,7 +381,7 @@ export const createLibrarySlice: StateCreator<AppState, [], [], LibrarySlice> = 
         }
 
         const newPlaylist: Playlist = {
-            id: Math.random().toString(36).substr(2, 9),
+            id: generateId(),
             name,
             songIds,
             createdAt: Date.now()
@@ -468,7 +469,7 @@ export const createLibrarySlice: StateCreator<AppState, [], [], LibrarySlice> = 
       }
 
       const newPlaylist: Playlist = {
-          id: Math.random().toString(36).substr(2, 9),
+          id: generateId(),
           name: mix.name,
           songIds: [...mix.songIds],
           createdAt: Date.now()

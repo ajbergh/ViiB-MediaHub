@@ -14,7 +14,7 @@
  * @module SleepTimer
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { X, Moon, Clock, Music, Timer, Plus, Minus } from 'lucide-react';
 import { useStore } from '../store';
 import { useFocusTrap } from '../hooks/useFocusTrap';
@@ -161,24 +161,31 @@ export function useSleepTimer() {
     }, [timerState.mode, timerState.songsRemaining, showToast]);
 
     // Timer tick effect for time-based timer
+    // `fadeStarted` is intentionally read from a ref: including it in the deps
+    // restarted the interval (and reset the 1s cadence) mid-fade.
+    const fadeStartedRef = useRef(timerState.fadeStarted);
+    fadeStartedRef.current = timerState.fadeStarted;
+
     useEffect(() => {
         if (timerState.mode !== 'time' || !timerState.endTime || !isPlaying) return;
 
         const interval = setInterval(() => {
             const remaining = timerState.endTime! - Date.now();
-            
+            const originalVolume = timerState.originalVolume;
+
             // Last 30 seconds - start fading
-            if (remaining <= 30000 && remaining > 0 && !timerState.fadeStarted) {
+            if (remaining <= 30000 && remaining > 0 && !fadeStartedRef.current) {
+                fadeStartedRef.current = true;
                 setTimerState(prev => ({ ...prev, fadeStarted: true }));
             }
-            
+
             // Fade volume
-            if (remaining <= 30000 && remaining > 0 && timerState.originalVolume !== null) {
+            if (remaining <= 30000 && remaining > 0 && originalVolume !== null) {
                 const fadeProgress = remaining / 30000; // 1 -> 0 over 30 seconds
-                const newVolume = timerState.originalVolume * fadeProgress;
+                const newVolume = originalVolume * fadeProgress;
                 setVolume(Math.max(0, newVolume));
             }
-            
+
             // Timer complete
             if (remaining <= 0) {
                 setVolume(0);
@@ -188,8 +195,8 @@ export function useSleepTimer() {
                     togglePlay();
                 }
                 // Restore original volume for next play
-                if (timerState.originalVolume !== null) {
-                    setTimeout(() => setVolume(timerState.originalVolume!), 500);
+                if (originalVolume !== null) {
+                    setTimeout(() => setVolume(originalVolume), 500);
                 }
                 setTimerState({
                     mode: 'off',
@@ -207,7 +214,7 @@ export function useSleepTimer() {
         }, 1000);
 
         return () => clearInterval(interval);
-    }, [timerState.mode, timerState.endTime, timerState.fadeStarted, timerState.originalVolume, isPlaying, setVolume, showToast]);
+    }, [timerState.mode, timerState.endTime, timerState.originalVolume, isPlaying, setVolume, showToast]);
 
     return {
         timerState,
@@ -222,8 +229,10 @@ export function useSleepTimer() {
 
 // Format seconds to MM:SS
 function formatTime(seconds: number): string {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
+    if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
+    const total = Math.floor(seconds);
+    const mins = Math.floor(total / 60);
+    const secs = total % 60;
     return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
 

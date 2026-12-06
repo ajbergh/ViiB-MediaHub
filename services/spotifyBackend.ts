@@ -1,6 +1,7 @@
 /** Sends validated resource paths to the backend and fences requests and responses against session changes. */
 
 import { SpotifyAuthError, SpotifyRateLimitError } from '../lib/spotifyErrors';
+import { parseRetryAfterSeconds } from '../lib/retryAfter';
 import { useStore } from '../store';
 
 let cooldownUntil = 0;
@@ -74,10 +75,10 @@ export async function backendSpotifyFetch(resource: string, signal?: AbortSignal
     }
     if (response.status === 429) {
         const header = response.headers.get('Retry-After');
-        const seconds = header?.trim() ? Number(header) : NaN;
-        const duration = Number.isFinite(seconds) && seconds >= 0
-            ? Math.max(1, seconds) * 1000
-            : Math.max(1000, Date.parse(header || '') - Date.now()) || 60000;
+        // An unparseable header still needs a cooldown, otherwise the shared
+        // rate-limit fence is bypassed and every caller hammers the provider.
+        const seconds = parseRetryAfterSeconds(header, 60);
+        const duration = Math.max(1, seconds) * 1000;
         cooldownUntil = Math.max(spotifyCooldownRemaining() + Date.now(), Date.now() + duration);
         cooldownGeneration = generation;
         throw new SpotifyRateLimitError('Spotify is temporarily rate limited', Math.ceil(spotifyCooldownRemaining() / 1000));

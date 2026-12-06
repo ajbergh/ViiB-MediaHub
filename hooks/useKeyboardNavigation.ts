@@ -29,7 +29,16 @@ export function useKeyboardNavigation() {
       if (e.defaultPrevented) return;
       // Don't trigger shortcuts when typing in inputs
       const target = e.target as HTMLElement;
+      // Space on a focused button/summary/select must activate that control.
+      // Anchors keep global playback (role=link is not a native button).
       if (e.key === ' ' && target.closest?.('button, summary, select')) return;
+      // A focused listbox or menu row keeps its own arrow navigation; Shift+Arrow
+      // still reaches global track skipping from those rows.
+      if (!e.shiftKey && target.closest?.('[role="listbox"], [role="menu"]')) return;
+      // Leave browser shortcuts (reload, close tab, devtools) alone, but still
+      // allow Ctrl/Cmd+I for song info.
+      const isSongInfoShortcut = (e.ctrlKey || e.metaKey) && (e.key === 'i' || e.key === 'I');
+      if ((e.ctrlKey || e.metaKey || e.altKey) && !isSongInfoShortcut) return;
       if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) {
         // Allow Escape to blur inputs
         if (e.key === 'Escape') {

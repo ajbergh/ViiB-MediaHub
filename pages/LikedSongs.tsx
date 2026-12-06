@@ -24,7 +24,7 @@ import React, { useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import { useStore, useAlbumCovers } from '../store';
 import { Play, Heart, MoreHorizontal, Shuffle, Clock } from 'lucide-react';
-import { formatTime, generateGradient } from '../utils';
+import { formatTime, generateGradient, shuffleArray } from '../utils';
 import { ContextMenuType } from '../types';
 import { Virtuoso, Components } from 'react-virtuoso';
 import { LikeButton } from '../components/LikeButton';
@@ -52,7 +52,7 @@ const LikedHeader: React.FC<{ context?: LikedContext }> = ({ context }) => {
 
     const handleShuffle = () => {
         if (likedSongs.length > 0) {
-            const shuffled = [...likedSongs].sort(() => Math.random() - 0.5);
+            const shuffled = shuffleArray(likedSongs);
             playSong(shuffled[0], shuffled, undefined, 0);
         }
     };

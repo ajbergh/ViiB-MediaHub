@@ -341,6 +341,11 @@ export const Player: React.FC = () => {
     }
   };
 
+  // Re-registers the listeners when the global default changes, which is cheap
+  // and keeps `globalPodcastSettings.defaultSpeed` fresh without a stale closure.
+  const globalPodcastDefaultsRef = useRef(globalPodcastSettings.defaultSpeed);
+  globalPodcastDefaultsRef.current = globalPodcastSettings.defaultSpeed;
+
   React.useEffect(() => {
     const controller = new AbortController();
     void podcastsAPI.getGlobalSettings(controller.signal)
@@ -357,7 +362,7 @@ export const Player: React.FC = () => {
       if (!detail) return;
       const active = useStore.getState().currentSong;
       if (active?.source === 'podcast' && active.podcastFeedId === detail.feedId && !manualRateOverrideRef.current) {
-        setPodcastPlaybackRate(detail.settings.defaultSpeed > 0 ? detail.settings.defaultSpeed : globalPodcastSettings.defaultSpeed);
+        setPodcastPlaybackRate(detail.settings.defaultSpeed > 0 ? detail.settings.defaultSpeed : globalPodcastDefaultsRef.current);
       }
     };
     window.addEventListener('viib:podcast-playback-settings-changed', onGlobalChanged);
@@ -367,7 +372,7 @@ export const Player: React.FC = () => {
       window.removeEventListener('viib:podcast-playback-settings-changed', onGlobalChanged);
       window.removeEventListener('viib:podcast-show-settings-changed', onShowChanged);
     };
-  }, [globalPodcastSettings.defaultSpeed]);
+  }, []);
 
   React.useEffect(() => {
     manualRateOverrideRef.current = false;

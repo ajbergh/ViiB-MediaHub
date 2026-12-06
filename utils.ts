@@ -26,9 +26,10 @@ import { EqPreset } from "./types";
  * Returns '0:00' for invalid input.
  */
 export const formatTime = (seconds: number): string => {
-  if (isNaN(seconds)) return '0:00';
-  const mins = Math.floor(seconds / 60);
-  const secs = Math.floor(seconds % 60);
+  if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
+  const total = Math.floor(seconds);
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
   return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
 };
 
@@ -42,7 +43,46 @@ export const generateGradient = (seed: string) => {
   return `linear-gradient(135deg, ${c1}, ${c2})`;
 };
 
-export const generateId = () => Math.random().toString(36).substr(2, 9);
+/**
+ * Returns a new array shuffled with a uniform Fisher-Yates pass.
+ * `sort(() => Math.random() - 0.5)` is biased and can leave the first track
+ * unchanged far more often than chance, so shuffle buttons use this instead.
+ */
+export const shuffleArray = <T>(items: readonly T[]): T[] => {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+};
+
+/**
+ * Generates a short, collision-resistant ID.
+ * Uses rejection sampling so every character is uniformly distributed
+ * (avoids the modulo bias of `Math.random() * 36 | 0`) and `crypto` when available.
+ */
+export const generateId = (): string => {
+  const ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  const cryptoObj = globalThis.crypto;
+  if (cryptoObj?.getRandomValues) {
+    const bytes = new Uint8Array(9);
+    for (let attempt = 0; attempt < 32; attempt++) {
+      cryptoObj.getRandomValues(bytes);
+      let id = '';
+      let rejected = false;
+      for (const byte of bytes) {
+        // 252 is the largest multiple of 36 below 256; reject the biased tail.
+        if (byte >= 252) { rejected = true; break; }
+        id += ALPHABET[byte % 36];
+      }
+      if (!rejected) return id;
+    }
+  }
+  let id = '';
+  for (let i = 0; i < 9; i++) id += ALPHABET[Math.floor(Math.random() * 36)];
+  return id;
+};
 
 /**
  * Returns audio format badge metadata based on track URL / file path.
