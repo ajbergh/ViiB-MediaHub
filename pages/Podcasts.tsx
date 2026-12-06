@@ -86,6 +86,13 @@ function readableError(error: unknown): string {
   return error instanceof Error ? error.message : 'The podcast service is unavailable.';
 }
 
+/** Formats a saved playback position, showing seconds under a minute. */
+function formatPositionLabel(positionMs: number): string {
+  const totalSeconds = Math.max(0, Math.floor(positionMs / 1000));
+  if (totalSeconds < 60) return `${totalSeconds} sec`;
+  return `${Math.floor(totalSeconds / 60)} min`;
+}
+
 /** Subscribes to `/api/v2/podcasts/events` and falls back cleanly when disconnected. */
 function usePodcastEventsSSE(
   enabled: boolean,
@@ -1293,7 +1300,7 @@ export const Podcasts: React.FC = () => {
                           </Link>
                         </h3>
                         <p className="mt-1 text-xs text-text-secondary">
-                          Saved at {Math.floor(episode.positionMs / 60000)} min
+                          Saved at {formatPositionLabel(episode.positionMs)}
                         </p>
                         <div className="mt-3 flex flex-wrap items-center gap-2">
                           {episode.hasAudio ? (
@@ -1564,7 +1571,7 @@ export const Podcasts: React.FC = () => {
                                 : 'Date unavailable'}
                               {episode.durationMs ? ` · ${Math.round(episode.durationMs / 60000)} min` : ''}
                               {hasPosition && !episode.isPlayed
-                                ? ` · Saved at ${Math.floor((episode.positionMs ?? 0) / 60000)} min`
+                                ? ` · Saved at ${formatPositionLabel(episode.positionMs ?? 0)}`
                                 : ''}
                             </p>
 
@@ -1775,7 +1782,7 @@ export const Podcasts: React.FC = () => {
                           </h3>
                           <p className="mt-0.5 text-xs text-text-subtle">
                             {item.durationMs ? `${Math.round(item.durationMs / 60000)} min` : 'Duration unavailable'}
-                            {item.positionMs ? ` · Saved at ${Math.floor(item.positionMs / 60000)} min` : ''}
+                            {item.positionMs ? ` · Saved at ${formatPositionLabel(item.positionMs)}` : ''}
                           </p>
                         </div>
                       </div>
@@ -1929,7 +1936,10 @@ export const PodcastShow: React.FC = () => {
         if (mounted) setAutoRefreshEnabled(value === 'true');
       })
       .catch(() => {
-        if (mounted) setAutoRefreshEnabled(false);
+        if (mounted) {
+          setAutoRefreshEnabled(false);
+          setRefreshMessage('Unable to load podcast refresh setting.');
+        }
       });
     return () => {
       mounted = false;
@@ -2992,7 +3002,7 @@ export const PodcastShow: React.FC = () => {
                       <div className="mt-3 flex flex-wrap items-center gap-2">
                         {episode.positionMs ? (
                           <span className="text-xs text-text-subtle">
-                            Position saved at {Math.floor(episode.positionMs / 60000)} min
+                            Position saved at {formatPositionLabel(episode.positionMs)}
                           </span>
                         ) : null}
                         <Button
