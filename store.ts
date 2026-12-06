@@ -27,6 +27,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { shallow } from 'zustand/shallow';
 import { deduplicatingPersistStorage } from './lib/deduplicatingPersistStorage';
+import { normalizeSidebarPreferences } from './lib/sidebarNav';
 import { Album, Artist, MilkdropSettings } from './types';
 import { AppState } from './slices/types';
 import { createPlayerSlice } from './slices/playerSlice';
@@ -95,6 +96,7 @@ export const useStore = create<AppState>()(
           partySceneRotationEnabled: state.partySceneRotationEnabled,
           showSmartMixes: state.showSmartMixes,
           homeLayoutVariant: state.homeLayoutVariant,
+          sidebarPreferences: state.sidebarPreferences,
           hasCompletedSetup: state.hasCompletedSetup,
           isSkinnyMode: state.isSkinnyMode,
           isSkinnyAlwaysOnTop: state.isSkinnyAlwaysOnTop,
@@ -138,6 +140,7 @@ export const useStore = create<AppState>()(
           // Supply new defaults to old preference objects while preserving an
           // explicit Canvas/WebGL choice saved by a returning user.
           djMixer: { ...currentState.djMixer, ...(persisted?.djMixer || {}) },
+          sidebarPreferences: normalizeSidebarPreferences(persisted?.sidebarPreferences),
         };
       },
       onRehydrateStorage: () => (state) => {

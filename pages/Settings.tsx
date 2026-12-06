@@ -35,7 +35,7 @@ import { SpotifyAccountNotice } from '../components/SpotifyAccountNotice';
 import { SpotifySessionConnect } from '../components/SpotifySessionConnect';
 import React, { useState, useRef, useEffect } from 'react';
 import { useLocation } from 'react-router';
-import { Wifi, Volume2, HardDrive, Trash2, Terminal, XCircle, SlidersHorizontal, Activity, Layers, Sparkles, FolderOpen, Loader2, AlertTriangle, Plus, X, RefreshCw, Server, MonitorOff, BarChart3, Zap, Music, Headphones, Speaker, Copy, ShieldCheck, Wrench, FileArchive, Calendar, Search } from 'lucide-react';
+import { Wifi, Volume2, HardDrive, Trash2, Terminal, XCircle, SlidersHorizontal, Activity, Layers, Sparkles, FolderOpen, Loader2, AlertTriangle, Plus, X, RefreshCw, Server, MonitorOff, BarChart3, Zap, Music, Headphones, Speaker, Copy, ShieldCheck, Wrench, FileArchive, Calendar, Search, ListTree } from 'lucide-react';
 import { useStore } from '../store';
 import { AudioOutputSettings } from '../components/AudioOutputSettings';
 import { HomeLayoutVariant, VisualizerMode, Song } from '../types';
@@ -53,6 +53,7 @@ import { LibraryMonitoringPanel, LibraryOperationsPanel } from './LibraryOperati
 import { isMacOSWails } from '../lib/webglSafety';
 import { closeNativeWindow, persistNativeWindowCloseAction } from '../services/skinnyWindowService';
 import { isBrowserImportSupportedFile } from '../services/mediaCapabilities';
+import { SidebarNavigationSettings } from '../components/SidebarNavigationSettings';
 
 const HOME_LAYOUT_OPTIONS: Array<{
   value: HomeLayoutVariant;
@@ -88,6 +89,7 @@ export const Settings: React.FC = () => {
       milkdropSettings, setMilkdropSettings, milkdropPresetKeys,
       showSmartMixes, setShowSmartMixes,
       homeLayoutVariant, setHomeLayoutVariant,
+      sidebarPreferences, setSidebarPreferences, resetSidebarPreferences,
       windowCloseAction, setWindowCloseAction,
       streamingEnabled, streamingQuality, setStreamingEnabled, setStreamingQuality,
       preferLocalPlayback, setPreferLocalPlayback,
@@ -446,7 +448,7 @@ export const Settings: React.FC = () => {
   const [downloadRescanThresholdSaved, setDownloadRescanThresholdSaved] = useState(false);
 
   // Settings Tab State
-  type SettingsTab = 'library' | 'health' | 'audio' | 'integrations' | 'ai' | 'appearance' | 'system';
+  type SettingsTab = 'library' | 'health' | 'audio' | 'integrations' | 'ai' | 'appearance' | 'navigation' | 'system';
   const location = useLocation();
   const initialTab = (location.state as { tab?: SettingsTab } | null)?.tab || 'library';
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
@@ -1043,6 +1045,19 @@ export const Settings: React.FC = () => {
         >
           <SlidersHorizontal size={15} aria-hidden="true" />
           Appearance & Now Playing
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('navigation')}
+          className={`shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap ${
+            activeTab === 'navigation'
+              ? 'bg-text-main text-surface-0 font-bold'
+              : 'bg-surface-2 text-text-secondary hover:text-text-main hover:bg-surface-hover'
+          }`}
+        >
+          <ListTree size={15} aria-hidden="true" />
+          Navigation
         </button>
 
         <button
@@ -2979,6 +2994,9 @@ export const Settings: React.FC = () => {
           </section>
         </div>
       )}
+
+      {/* TAB: NAVIGATION */}
+      {activeTab === 'navigation' && <SidebarNavigationSettings />}
 
       {/* TAB: SYSTEM & LOGS */}
       {activeTab === 'system' && (

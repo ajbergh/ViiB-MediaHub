@@ -203,6 +203,22 @@ export enum ContextMenuType {
 
 export type HomeLayoutVariant = 'shelves' | 'coverWall' | 'dashboard';
 
+/**
+ * Sidebar navigation customization.
+ *
+ * - `hiddenItems`: item ids the user has chosen to hide.
+ * - `groupOrder`: ordering of sidebar group ids (top to bottom).
+ * - `itemOrder`: per-group ordering of item ids, keyed by group id.
+ *
+ * Missing keys fall back to the canonical defaults defined in
+ * `lib/sidebarNav.ts`, so partial/legacy persisted values stay valid.
+ */
+export interface SidebarPreferences {
+  hiddenItems: string[];
+  groupOrder: string[];
+  itemOrder: Record<string, string[]>;
+}
+
 // --- Audio Enhancement Types ---
 
 /**

@@ -31,12 +31,14 @@
 import { StateCreator } from 'zustand';
 import { AppState, UISlice } from './types';
 import { enterFullscreen, exitFullscreen } from '../services/fullscreenService';
+import { DEFAULT_SIDEBAR_PREFERENCES, normalizeSidebarPreferences } from '../lib/sidebarNav';
 
 export const createUISlice: StateCreator<AppState, [], [], UISlice> = (set, get) => ({
   isQueueOpen: false,
   isNowPlayingOpen: false,
   showSmartMixes: true,
   homeLayoutVariant: 'shelves',
+  sidebarPreferences: DEFAULT_SIDEBAR_PREFERENCES,
   hasCompletedSetup: false,
   isPartyMode: false,
   isSkinnyMode: false,
@@ -68,6 +70,8 @@ export const createUISlice: StateCreator<AppState, [], [], UISlice> = (set, get)
   },
   setShowSmartMixes: (show) => set({ showSmartMixes: show }),
   setHomeLayoutVariant: (variant) => set({ homeLayoutVariant: variant }),
+  setSidebarPreferences: (preferences) => set({ sidebarPreferences: normalizeSidebarPreferences(preferences) }),
+  resetSidebarPreferences: () => set({ sidebarPreferences: DEFAULT_SIDEBAR_PREFERENCES }),
   setHasCompletedSetup: (completed) => set({ hasCompletedSetup: completed }),
   
   setPartyMode: (enabled) => {
