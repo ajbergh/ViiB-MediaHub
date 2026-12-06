@@ -69,14 +69,14 @@ func parsePodcastPagination(r *http.Request) (int, int, error) {
 	if raw := r.URL.Query().Get("limit"); raw != "" {
 		parsed, err := strconv.Atoi(raw)
 		if err != nil || parsed < 1 || parsed > 100 {
-			return 0, 0, errors.New("Episode limit must be between 1 and 100")
+			return 0, 0, errors.New("episode limit must be between 1 and 100")
 		}
 		limit = parsed
 	}
 	if raw := r.URL.Query().Get("offset"); raw != "" {
 		parsed, err := strconv.Atoi(raw)
 		if err != nil || parsed < 0 || parsed > 100000 {
-			return 0, 0, errors.New("Episode offset must be between 0 and 100000")
+			return 0, 0, errors.New("episode offset must be between 0 and 100000")
 		}
 		offset = parsed
 	}
