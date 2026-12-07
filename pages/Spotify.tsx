@@ -15,6 +15,7 @@ import {fetchSpotifyPlaylist} from '../services/spotifyPlaylist';
 import {fetchSpotifyAlbum} from '../services/spotifyAlbum';
 import { nextSpotifySearchOffset } from '../lib/spotifySearchPaging';
 import { SpotifySessionConnect } from '../components/SpotifySessionConnect';
+import { SpotifyGuestLookup } from '../components/SpotifyGuestLookup';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { SpotifyArtistLinks } from '../components/SpotifyArtistLinks';
 import { Link, useNavigate } from 'react-router';
@@ -822,11 +823,8 @@ export const Spotify: React.FC = () => {
                 <div className="w-24 h-24 bg-brand rounded-full flex items-center justify-center mb-6 shadow-lg shadow-brand/20">
                     <SpotifyIcon size={48} className="text-surface-0" />
                 </div>
-                <h1 className="text-display mb-4">Connect to Spotify</h1>
-                <p className="text-text-secondary max-w-md mb-8">
-                    Link your Spotify account to search and play music directly from ViiB MediaHub.
-                    Requires a Spotify Premium account for full playback.
-                </p>
+                <h1 className="text-display mb-4">Spotify</h1>
+                <SpotifyGuestLookup />
                 <SpotifySessionConnect />
             </div>
         );

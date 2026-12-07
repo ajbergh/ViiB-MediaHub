@@ -136,6 +136,27 @@ async function tab(label: string) {
     await act(async () => button!.click());
 }
 
+it('looks up public metadata with Spotify disconnected', async () => {
+    const id = '11dFghVXANMlKmJXsNCbNl';
+    const url = `https://open.spotify.com/track/${id}`;
+    mocks.status.mockResolvedValue({ connected: false, authRequired: false });
+    const fetchMetadata = vi.fn(async () => Response.json({ kind: 'track', url, title: 'Guest Track' }));
+    vi.stubGlobal('fetch', fetchMetadata);
+    await mount();
+    const input = host.querySelector<HTMLInputElement>('#spotify-guest-link')!;
+    await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, `${url}?si=shared`);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await tab('Look up');
+
+    expect(fetchMetadata).toHaveBeenCalledExactlyOnceWith(`/api/spotify/guest/track/${id}`, { signal: expect.any(AbortSignal) });
+    expect(host.textContent).toContain('Guest Track');
+    expect(host.querySelector(`a[href="${url}"]`)?.textContent).toBe('Open in Spotify');
+    expect(mocks.search).not.toHaveBeenCalled();
+    expect(useStore.getState().spotifyConnected).toBe(false);
+});
+
 it.each([false, true])('offers account views according to OAuth capability %s', async oauthViews => {
     const requests = vi.fn(async (url: string) => new Response(JSON.stringify(
         url === '/api/spotify/account' ? {oauthViews} : {items: []},

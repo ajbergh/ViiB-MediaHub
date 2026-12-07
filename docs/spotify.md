@@ -6,6 +6,12 @@
 
 The Spotify page connects ViiB to your Spotify account for browsing, streaming, and downloads. Spotify browsing is separate from the local/Plex catalog; downloaded media becomes part of that catalog after scanning.
 
+## Public link lookup (experiment)
+
+With Spotify disconnected, open **Spotify**, paste an `open.spotify.com` link or a Spotify URI for a track, album, artist, or playlist, and select **Look up**. ViiB shows the title, artwork when available, and a link to open the item in Spotify. This uses Spotify's oEmbed endpoint without a Spotify account or developer credentials. The live check on December 6, 2026 returned titles and artwork for all four sample types. Playlist lookup worked in that check and is outside Spotify's documented oEmbed entity list. [Spotify oEmbed reference](https://developer.spotify.com/documentation/embeds/reference/oembed)
+
+SpotAPI-GO's anonymous `PublicClient` is a reference for expanding guest access to keyword search and richer metadata. A live CLI search for Daft Punk and a track lookup returned track IDs, artists, albums, and artwork through Spotify's unofficial Web Player endpoints. Start by qualifying those two operations with MediaHub's existing Go catalog adapters and an isolated anonymous session. Qualify playlist pagination and unavailable items before exposing collection browsing. The experiment uses MediaHub's own code and keeps oEmbed available as a sparse fallback. [SpotAPI-GO quickstart](https://github.com/ajbergh/SpotAPI-GO/blob/main/docs/go-quickstart.md) · [SpotAPI-GO license](https://github.com/ajbergh/SpotAPI-GO/blob/main/LICENSE)
+
 ## Connect your Spotify account
 
 Open **Spotify** or **Settings → Integrations & Spotify → Spotify account**. Select **Sign in with Spotify** for one saved connection that covers search, streaming, and downloads. Streaming and downloads require verified Spotify Premium. Desktop users can also choose **Browsing-only sign-in** to connect through their default browser.
