@@ -33,10 +33,10 @@ export function spotifyLibraryEntityId(kind: SpotifyLibraryEntity, metadata: Spo
     return link.id;
 }
 
-export async function readSpotifyLibraryDetails(kind: SpotifyLibraryEntity, id: string, signal: AbortSignal) {
-    const response = await fetch(`/api/spotify/guest/${kind}/${id}`, { signal });
+export async function readSpotifyLibraryDetails(kind: SpotifyLibraryEntity, id: string, signal: AbortSignal, preferLocal: boolean) {
+    const response = await fetch(`/api/spotify/guest/${kind}/${id}${preferLocal ? '?cache=prefer' : ''}`, { signal });
     if (!response.ok) throw new Error('Spotify details unavailable');
     const data: GuestSpotifyMetadata = await response.json();
     if (data.kind !== kind || data.id !== id) throw new Error('Spotify returned a different resource');
-    return data;
+    return { data, stale: response.headers.get('X-ViiB-Spotify-Cache') === 'stale' };
 }

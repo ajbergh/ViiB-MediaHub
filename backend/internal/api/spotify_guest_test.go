@@ -1,18 +1,143 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/ajbergh/viib-mediahub/internal/db"
 	"github.com/go-chi/chi/v5"
 )
+
+func TestSpotifyGuestDetailsCache(t *testing.T) {
+	const artistID = "13ubrt8QOOCPljQ2FL1Kca"
+	const albumID = "2noRn2Aes5aoNVsU6iWThc"
+	const artistPath = "/spotify/guest/artist/" + artistID
+	const albumPath = "/spotify/guest/album/" + albumID
+	const staleAlbumPath = "/spotify/guest/album/0tGPJ0bkWOUmH7MEOR77qc"
+	const staleAlbumID = "0tGPJ0bkWOUmH7MEOR77qc"
+	path := filepath.Join(t.TempDir(), "library.db")
+	database, err := db.New(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if database != nil {
+			_ = database.Close()
+		}
+	})
+
+	upstreamCalls := 0
+	offline := false
+	client := &http.Client{Transport: sessionTransport(func(r *http.Request) (*http.Response, error) {
+		upstreamCalls++
+		if offline {
+			return nil, errors.New("offline fixture")
+		}
+		var body string
+		switch r.URL.Path {
+		case "/api/server-time":
+			body = fmt.Sprintf(`{"serverTime":%d}`, time.Now().Unix())
+		case "/api/token":
+			body = fmt.Sprintf(`{"isAnonymous":true,"accessToken":"fixture","clientId":"fixture","accessTokenExpirationTimestampMs":%d}`, time.Now().Add(time.Hour).UnixMilli())
+		case "/v1/clienttoken":
+			body = `{"granted_token":{"token":"fixture","expires_after_seconds":600}}`
+		case "/pathfinder/v2/query":
+			var query struct{ Variables struct{ URI string } }
+			if err := json.NewDecoder(r.Body).Decode(&query); err != nil {
+				t.Fatal(err)
+			}
+			switch query.Variables.URI {
+			case "spotify:artist:" + artistID:
+				body = `{"data":{"artistUnion":{"__typename":"Artist","uri":"spotify:artist:` + artistID + `","profile":{"name":"Fixture artist","biography":{"text":"<p>Public bio from Spotify.</p>"}},"stats":{"monthlyListeners":42},"discography":{"topTracks":{"items":[]}}}}}`
+			case "spotify:album:" + albumID, "spotify:album:" + staleAlbumID:
+				body = `{"data":{"albumUnion":{"__typename":"Album","uri":"` + query.Variables.URI + `","name":"Fixture album","type":"ALBUM","label":"New Records","artists":{"items":[{"uri":"spotify:artist:` + artistID + `","profile":{"name":"Fixture artist"}}]},"tracksV2":{"totalCount":0,"items":[]}}}}`
+			default:
+				t.Fatalf("unexpected catalog query: %s", query.Variables.URI)
+			}
+		default:
+			t.Fatalf("unexpected upstream request: %s", r.URL.Path)
+		}
+		return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body))}, nil
+	})}
+	newRouter := func() chi.Router {
+		guest := newGuestSpotifyCatalog(client)
+		t.Cleanup(guest.catalog.Close)
+		router := chi.NewRouter()
+		guest.register(router, database)
+		return router
+	}
+	router := newRouter()
+	get := func(path string) (guestSpotifyMetadata, bool) {
+		t.Helper()
+		res := httptest.NewRecorder()
+		router.ServeHTTP(res, httptest.NewRequest(http.MethodGet, path, nil))
+		var data guestSpotifyMetadata
+		if res.Code != http.StatusOK || json.Unmarshal(res.Body.Bytes(), &data) != nil {
+			t.Fatalf("GET %s: %d %s", path, res.Code, res.Body)
+		}
+		return data, res.Header().Get("X-ViiB-Spotify-Cache") == "stale"
+	}
+	artist, stale := get(artistPath)
+	if stale || artist.Biography != "Public bio from Spotify." || artist.MonthlyListeners == nil || *artist.MonthlyListeners != 42 {
+		t.Fatalf("invalid artist details: %+v", artist)
+	}
+	album, stale := get(albumPath)
+	if stale || album.Label != "New Records" {
+		t.Fatalf("invalid album details: %+v", album)
+	}
+	if err := database.PurgeSpotifyMetadata(); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.Close(); err != nil {
+		t.Fatal(err)
+	}
+	database, err = db.New(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	router = newRouter()
+	offline = true
+	before := upstreamCalls
+	if local, _ := get(artistPath + "?cache=prefer"); local.Biography != artist.Biography {
+		t.Fatal("artist bio was lost after reopening SQLite")
+	}
+	if local, _ := get(albumPath); local.Label != album.Label {
+		t.Fatal("album label was lost after reopening SQLite")
+	}
+	if upstreamCalls != before {
+		t.Fatal("fresh cache reads reached Spotify")
+	}
+
+	old := time.Now().Add(-8 * 24 * time.Hour)
+	stalePayload := []byte(`{"kind":"album","id":"` + staleAlbumID + `","title":"Saved album","label":"Old Records"}`)
+	if err := database.WriteSpotifyGuestDetails(context.Background(), "album", staleAlbumID, stalePayload, old, old.Add(time.Hour), true); err != nil {
+		t.Fatal(err)
+	}
+	if local, stale := get(staleAlbumPath + "?cache=prefer"); !stale || local.Label != "Old Records" || upstreamCalls != before {
+		t.Fatal("stale local-first read attempted to contact Spotify")
+	}
+	if local, stale := get(staleAlbumPath); !stale || local.Label != "Old Records" || upstreamCalls == before {
+		t.Fatal("failed refresh did not return the existing copy")
+	}
+	offline = false
+	if refreshed, stale := get(staleAlbumPath); stale || refreshed.Label != "New Records" {
+		t.Fatal("successful refresh did not replace stale details")
+	}
+	before = upstreamCalls
+	if local, stale := get(staleAlbumPath); stale || local.Label != "New Records" || upstreamCalls != before {
+		t.Fatal("refreshed details were not saved")
+	}
+}
 
 func TestSpotifyGuestCatalogRoutes(t *testing.T) {
 	const id = "11dFghVXANMlKmJXsNCbNl"
@@ -118,7 +243,7 @@ func TestSpotifyGuestCatalogRoutes(t *testing.T) {
 			guest := newGuestSpotifyCatalog(client)
 			t.Cleanup(guest.catalog.Close)
 			router := chi.NewRouter()
-			guest.register(router)
+			guest.register(router, nil)
 			get := func(path string) *httptest.ResponseRecorder {
 				res := httptest.NewRecorder()
 				req := httptest.NewRequest(http.MethodGet, "/spotify/guest/"+path, nil)
@@ -212,7 +337,7 @@ func TestSpotifyGuestCatalogLive(t *testing.T) {
 	guest := newGuestSpotifyCatalog(spotifyGuestClient)
 	t.Cleanup(guest.catalog.Close)
 	router := chi.NewRouter()
-	guest.register(router)
+	guest.register(router, nil)
 	search := httptest.NewRecorder()
 	router.ServeHTTP(search, httptest.NewRequest(http.MethodGet, "/spotify/guest/search?q=Daft+Punk", nil))
 	var results struct{ Tracks []guestSpotifyMetadata }

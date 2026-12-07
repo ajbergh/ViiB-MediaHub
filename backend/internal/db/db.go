@@ -366,6 +366,15 @@ func (d *DB) migrate() error {
 		updated_at INTEGER
 	);
 
+	CREATE TABLE IF NOT EXISTS spotify_guest_details (
+		kind TEXT NOT NULL CHECK(kind IN ('artist', 'album')),
+		spotify_id TEXT NOT NULL CHECK(length(spotify_id) = 22),
+		payload BLOB NOT NULL CHECK(length(payload) BETWEEN 1 AND 262144),
+		retrieved_at INTEGER NOT NULL,
+		refresh_after INTEGER NOT NULL,
+		PRIMARY KEY(kind, spotify_id)
+	);
+
 	-- Fast scan: Directory signatures for quick change detection
 	CREATE TABLE IF NOT EXISTS directory_signatures (
 		path TEXT PRIMARY KEY,

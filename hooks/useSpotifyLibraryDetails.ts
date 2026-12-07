@@ -11,8 +11,14 @@ export function useSpotifyLibraryDetails(kind: SpotifyLibraryEntity, metadata: {
         if (!id) return;
         const controller = new AbortController();
         const { signal } = controller;
-        void readSpotifyLibraryDetails(kind, id, signal).then(data => {
-            if (!signal.aborted) setResult({ id, kind, data });
+        void readSpotifyLibraryDetails(kind, id, signal, true).then(({ data, stale }) => {
+            if (signal.aborted) return;
+            setResult({ id, kind, data });
+            if (stale) {
+                void readSpotifyLibraryDetails(kind, id, signal, false).then(refreshed => {
+                    if (!signal.aborted && !refreshed.stale) setResult({ id, kind, data: refreshed.data });
+                }).catch(() => { /* Keep showing the local copy when Spotify is unavailable. */ });
+            }
         }, () => {
             if (!signal.aborted) setResult({ id, kind, unavailable: true });
         });

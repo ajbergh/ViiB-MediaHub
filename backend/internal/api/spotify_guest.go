@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ajbergh/viib-mediahub/internal/db"
+	"github.com/ajbergh/viib-mediahub/internal/logger"
 	"github.com/ajbergh/viib-mediahub/internal/spotify/auth"
 	"github.com/ajbergh/viib-mediahub/internal/spotify/catalog"
 	"github.com/go-chi/chi/v5"
@@ -41,9 +43,9 @@ func newGuestSpotifyCatalog(upstream *http.Client) *guestSpotifyCatalog {
 
 var spotifyGuest = newGuestSpotifyCatalog(spotifyGuestClient)
 
-func (g *guestSpotifyCatalog) register(r chi.Router) {
+func (g *guestSpotifyCatalog) register(r chi.Router, database *db.DB) {
 	r.Get("/spotify/guest/search", g.search)
-	r.Get("/spotify/guest/{kind}/{id}", g.metadata)
+	r.Get("/spotify/guest/{kind}/{id}", func(w http.ResponseWriter, r *http.Request) { g.metadata(database, w, r) })
 }
 
 func (g *guestSpotifyCatalog) run(ctx context.Context, read func(context.Context, auth.Token) error) error {
@@ -157,21 +159,74 @@ func addGuestSearchPage[T any](result map[string]any, next map[string]int, key s
 	}
 }
 
-func (g *guestSpotifyCatalog) metadata(w http.ResponseWriter, r *http.Request) {
+func (g *guestSpotifyCatalog) metadata(database *db.DB, w http.ResponseWriter, r *http.Request) {
 	kind, id := chi.URLParam(r, "kind"), chi.URLParam(r, "id")
 	if (kind == "track" || kind == "album" || kind == "artist" || kind == "playlist") && spotifyGuestID.MatchString(id) {
+		w.Header().Set("Cache-Control", "no-store")
+		var cached *guestSpotifyMetadata
+		var refreshAfter time.Time
+		if database != nil && (kind == "album" || kind == "artist") {
+			cached, refreshAfter = readGuestSpotifyDetails(r.Context(), database, kind, id)
+		}
+		if cached != nil && (time.Now().Before(refreshAfter) || r.URL.Query().Get("cache") == "prefer") {
+			respondCachedSpotifyDetails(w, cached, refreshAfter)
+			return
+		}
+
 		var data guestSpotifyMetadata
+		var retrievedAt time.Time
 		err := g.run(r.Context(), func(ctx context.Context, token auth.Token) error {
 			var err error
+			retrievedAt = time.Now()
 			data, err = g.detail(ctx, token, kind, id)
 			return err
 		})
+		if err != nil && cached != nil {
+			respondCachedSpotifyDetails(w, cached, refreshAfter)
+			return
+		}
 		if err == nil || data.ID != "" {
+			if database != nil && (kind == "artist" || kind == "album") {
+				writeGuestSpotifyDetails(r.Context(), database, data, retrievedAt, err == nil)
+			}
 			respondJSON(w, data)
 			return
 		}
 	}
 	serveSpotifyGuestMetadata(g.embeds, w, r)
+}
+
+func readGuestSpotifyDetails(ctx context.Context, database *db.DB, kind, id string) (*guestSpotifyMetadata, time.Time) {
+	payload, refreshAfter, err := database.ReadSpotifyGuestDetails(ctx, kind, id)
+	if err != nil || len(payload) == 0 {
+		return nil, time.Time{}
+	}
+	var stored guestSpotifyMetadata
+	if json.Unmarshal(payload, &stored) != nil || stored.ID != id || stored.Kind != kind || stored.Title == "" {
+		return nil, time.Time{}
+	}
+	return &stored, refreshAfter
+}
+
+func writeGuestSpotifyDetails(ctx context.Context, database *db.DB, details guestSpotifyMetadata, retrievedAt time.Time, complete bool) {
+	freshFor := 7 * 24 * time.Hour
+	if !complete {
+		freshFor = time.Hour
+	}
+	payload, err := json.Marshal(details)
+	if err != nil {
+		return
+	}
+	if err := database.WriteSpotifyGuestDetails(ctx, details.Kind, details.ID, payload, retrievedAt, retrievedAt.Add(freshFor), complete); err != nil && ctx.Err() == nil {
+		logger.API("Could not save public Spotify details in the local cache: %v", err)
+	}
+}
+
+func respondCachedSpotifyDetails(w http.ResponseWriter, data *guestSpotifyMetadata, refreshAfter time.Time) {
+	if !time.Now().Before(refreshAfter) {
+		w.Header().Set("X-ViiB-Spotify-Cache", "stale")
+	}
+	respondJSON(w, data)
 }
 
 func (g *guestSpotifyCatalog) detail(ctx context.Context, token auth.Token, kind, id string) (guestSpotifyMetadata, error) {

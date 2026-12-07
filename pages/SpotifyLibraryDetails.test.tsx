@@ -57,7 +57,7 @@ it('shows an open Spotify bio on the library artist page with a saved link and n
     }));
     vi.stubGlobal('fetch', fetchDetails);
     await mount(`/artist/${encodeURIComponent(artist)}`);
-    expect(fetchDetails).toHaveBeenCalledExactlyOnceWith(`/api/spotify/guest/artist/${artistId}`, { signal: expect.any(AbortSignal) });
+    expect(fetchDetails).toHaveBeenCalledExactlyOnceWith(`/api/spotify/guest/artist/${artistId}?cache=prefer`, { signal: expect.any(AbortSignal) });
     expect(host.querySelector('details[open]')?.textContent).toContain('A public artist biography.');
     expect(host.textContent).toContain('1,234 monthly listeners on Spotify');
     expect(host.textContent).toContain('Spotify top track');
@@ -75,6 +75,27 @@ it('ignores artist metadata when its stored Spotify ID and link disagree', async
     expect(host.textContent).toContain('Discography');
 });
 
+it('renders saved artist details immediately and keeps them if Spotify is offline', async () => {
+    const url = `https://open.spotify.com/artist/${artistId}`;
+    useStore.setState({ artistMetadata: { [artist]: { name: artist, url, imageUrl: '', fetchedAt: 1 } } });
+    let failRefresh!: (error: Error) => void;
+    const refreshing = new Promise<Response>((_, reject) => { failRefresh = reject; });
+    const fetchDetails = vi.fn((path: string) => path.endsWith('?cache=prefer')
+        ? Promise.resolve(Response.json({ kind: 'artist', id: artistId, title: artist, url, biography: 'Saved bio.' },
+            { headers: { 'X-ViiB-Spotify-Cache': 'stale' } }))
+        : refreshing);
+    vi.stubGlobal('fetch', fetchDetails);
+    await mount(`/artist/${encodeURIComponent(artist)}`);
+    expect(host.querySelector('details[open]')?.textContent).toContain('Saved bio.');
+    expect(fetchDetails.mock.calls.map(([path]) => path)).toEqual([
+        `/api/spotify/guest/artist/${artistId}?cache=prefer`,
+        `/api/spotify/guest/artist/${artistId}`,
+    ]);
+    await act(async () => failRefresh(new Error('Offline')));
+    expect(host.querySelector('details[open]')?.textContent).toContain('Saved bio.');
+    expect(host.textContent).not.toContain('temporarily unavailable');
+});
+
 it('shows the label and marks only exact track matches in a library album', async () => {
     useStore.setState({ songs: [firstSong, { ...firstSong, id: 'different', title: 'Another local track', spotifyId: undefined }],
         albumMetadata: { [`Local album::${artist}`]: { name: 'Local album', artist, spotifyId: albumId,
@@ -85,7 +106,7 @@ it('shows the label and marks only exact track matches in a library album', asyn
     }));
     vi.stubGlobal('fetch', fetchDetails);
     await mount(`/album/Local%20album/${encodeURIComponent(artist)}`);
-    expect(fetchDetails).toHaveBeenCalledExactlyOnceWith(`/api/spotify/guest/album/${albumId}`, { signal: expect.any(AbortSignal) });
+    expect(fetchDetails).toHaveBeenCalledExactlyOnceWith(`/api/spotify/guest/album/${albumId}?cache=prefer`, { signal: expect.any(AbortSignal) });
     expect(host.textContent).toContain('Fixture Records · Spotify');
     expect(host.textContent).toContain('2001');
     expect(host.textContent?.match(/Explicit/g)).toHaveLength(1);
