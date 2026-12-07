@@ -6,6 +6,22 @@
 
 The Spotify page connects ViiB to your Spotify account for browsing, streaming, and downloads. Spotify browsing is separate from the local/Plex catalog; downloaded media becomes part of that catalog after scanning.
 
+## Guest search and public links (experiment)
+
+With Spotify disconnected, open **Spotify** and search for tracks, albums, artists, or public playlists. Guest search has the same category filters and card-size control as connected search. Select a track to see its artists, album, release date, duration, artwork, and Spotify link when available. **Play local copy** appears when the local library has a playable recording with the same Spotify track ID. Album and playlist previews show up to 20 tracks and label shorter previews of larger collections. Connect your account for Recently Played and your saved albums and playlists.
+
+Artist results can show Spotify's About text, monthly listeners, and top tracks when supplied. Album previews can show the label, disc and track numbers, durations, and explicit markers. The connected Web Player artist page also shows About and monthly listeners when supplied.
+
+**Your Library → Artists** shows Spotify bios, monthly listeners, and top tracks for artists with an existing Spotify link. Linked library albums show the Spotify label and explicit markers on tracks with matching Spotify IDs. This works while Spotify is disconnected.
+
+Open a public playlist and select **Create local DJ crate** to review up to 1,000 entries. ViiB checks for local copies by Spotify recording ID first, then by title, artist, and duration. Review ambiguous matches and skip any entries you want to leave out. The saved playlist keeps Spotify's order and repeated tracks. BPM, Camelot key, energy, and beatgrid verification use the local library's analysis. After saving, use **Find transitions in crate** to rank analyzed tracks within the saved playlist.
+
+After ViiB retrieves public artist or album details, it saves them in the local SQLite database. Linked library pages display the saved details first. ViiB tries to refresh complete entries after seven days when you reopen them and keeps the saved copy available offline. Artwork URLs still depend on the Spotify image service unless your library already has local artwork.
+
+You can paste an `open.spotify.com` link or Spotify URI for a track, album, artist, or playlist. ViiB uses Spotify oEmbed as a fallback when richer details are unavailable. The live check on December 6, 2026 returned titles and artwork for all four sample types. Playlist links are outside Spotify's documented oEmbed entity list. [Spotify oEmbed reference](https://developer.spotify.com/documentation/embeds/reference/oembed)
+
+Guest search and details use an isolated anonymous session with MediaHub's Go catalog adapters. SpotAPI-GO's `PublicClient` served as the reference. Spotify's unofficial Web Player endpoints can change. From `backend`, set `VIIB_TEST_SPOTIFY_GUEST_LIVE=1` and run `go test ./internal/api -run '^TestSpotifyGuestCatalogLive$' -count=1` to check all four search categories, track details, and public album and playlist previews without account credentials. [SpotAPI-GO quickstart](https://github.com/ajbergh/SpotAPI-GO/blob/main/docs/go-quickstart.md)
+
 ## Connect your Spotify account
 
 Open **Spotify** or **Settings → Integrations & Spotify → Spotify account**. Select **Sign in with Spotify** for one saved connection that covers search, streaming, and downloads. Streaming and downloads require verified Spotify Premium. Desktop users can also choose **Browsing-only sign-in** to connect through their default browser.

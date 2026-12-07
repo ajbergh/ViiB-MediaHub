@@ -136,6 +136,121 @@ async function tab(label: string) {
     await act(async () => button!.click());
 }
 
+it('looks up public metadata with Spotify disconnected', async () => {
+    const id = '11dFghVXANMlKmJXsNCbNl';
+    const url = `https://open.spotify.com/track/${id}`;
+    mocks.status.mockResolvedValue({ connected: false, authRequired: false });
+    const fetchMetadata = vi.fn(async () => Response.json({ kind: 'track', url, title: 'Guest Track' }));
+    vi.stubGlobal('fetch', fetchMetadata);
+    await mount();
+    const input = host.querySelector<HTMLInputElement>('#spotify-guest-link')!;
+    await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, `${url}?si=shared`);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await tab('Search');
+
+    expect(fetchMetadata).toHaveBeenCalledExactlyOnceWith(`/api/spotify/guest/track/${id}`, { signal: expect.any(AbortSignal) });
+    expect(host.textContent).toContain('Guest Track');
+    expect(host.querySelector(`a[href="${url}"]`)?.textContent).toBe('Open in Spotify');
+    expect(mocks.search).not.toHaveBeenCalled();
+    expect(useStore.getState().spotifyConnected).toBe(false);
+});
+
+it('searches as a guest, opens rich details, and plays an exact local recording', async () => {
+    const id = '11dFghVXANMlKmJXsNCbNl';
+    const track = { id, kind: 'track', title: 'Guest Track', artists: ['Guest Artist'], album: 'Guest Album',
+        durationMs: 183000, releaseDate: '2017-05-26', url: `https://open.spotify.com/track/${id}` };
+    const unmatched = { ...track, id: '7MXVkk9YMctZqd1Srtv4MB', title: 'Unmatched Track' };
+    const local = { id: 'local-track', spotifyId: id, source: 'local' as const, title: track.title,
+        artist: 'Guest Artist', album: 'Guest Album', duration: 183, addedAt: 0, url: '/api/audio/local-track' };
+    const playSong = vi.fn();
+    useStore.setState({ songs: [local, { ...local, id: 'remote', spotifyId: unmatched.id, isStreaming: true }], playSong });
+    mocks.status.mockResolvedValue({ connected: false, authRequired: false });
+    const fetchCatalog = vi.fn(async (url: string) => Response.json(url.includes('/search?')
+        ? { tracks: [track, unmatched] } : url.endsWith(id) ? track : unmatched));
+    vi.stubGlobal('fetch', fetchCatalog);
+    await mount();
+    const input = host.querySelector<HTMLInputElement>('#spotify-guest-link')!;
+    await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'Daft Punk');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await tab('Search');
+    const trackButtons = host.querySelectorAll<HTMLButtonElement>('ul[aria-label="Spotify track results"] button');
+    expect(trackButtons).toHaveLength(2);
+    await act(async () => trackButtons[0].click());
+    expect(host.textContent).toContain('Guest Album · 2017-05-26 · 3:03');
+    await tab('Play local copy');
+    expect(playSong).toHaveBeenCalledExactlyOnceWith(local);
+    await tab('Back to results');
+    await act(async () => trackButtons[1].click());
+    expect(host.textContent).not.toContain('Play local copy');
+    expect(fetchCatalog.mock.calls.map(([url]) => url)).toEqual([
+        '/api/spotify/guest/search?q=Daft+Punk&type=track%2Calbum%2Cartist%2Cplaylist',
+        `/api/spotify/guest/track/${id}`,
+        `/api/spotify/guest/track/${unmatched.id}`,
+    ]);
+    expect(mocks.search).not.toHaveBeenCalled();
+    expect(useStore.getState().spotifyConnected).toBe(false);
+});
+
+it('shares catalog filters and card sizing with guests and explains account features', async () => {
+    const album = { kind: 'album', id: '2noRn2Aes5aoNVsU6iWThc', title: 'Discovery', artists: ['Daft Punk'],
+        artwork: 'https://i.scdn.co/image/cover', url: 'https://open.spotify.com/album/2noRn2Aes5aoNVsU6iWThc' };
+    const playlist = { kind: 'playlist', id: '37i9dQZF1DXcBWIGoYBM5M', title: 'Guest mix', owner: 'Spotify',
+        url: 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M' };
+    const track = { kind: 'track', id: '11dFghVXANMlKmJXsNCbNl', title: 'Guest track', url: 'https://open.spotify.com/track/11dFghVXANMlKmJXsNCbNl' };
+    const artist = { kind: 'artist', id: '4tZwfgrHOc3mvqYlEYSvVi', title: 'Daft Punk', url: 'https://open.spotify.com/artist/4tZwfgrHOc3mvqYlEYSvVi' };
+    mocks.status.mockResolvedValue({ connected: false, authRequired: false });
+    const fetchCatalog = vi.fn(async (url: string) => {
+        if (url.includes('offset=10')) return Response.json({ albums: [{ ...album, id: '0tGPJ0bkWOUmH7MEOR77qc', title: 'More albums' }] });
+        if (url.includes('/playlist/')) return Response.json({ ...playlist, collection: { tracks: [track, null, track], total: 40 } });
+        if (url.includes('/artist/')) return Response.json({ ...artist, biography: 'A public bio from Spotify.', monthlyListeners: 1234, topTracks: [track] });
+        if (url.includes('/album/')) return Response.json({ ...album, label: 'Guest Records', collection: {
+            tracks: [{ ...track, discNumber: 1, trackNumber: 2 }, { ...track, discNumber: 2, trackNumber: 1, explicit: true, durationMs: 120000 }], total: 2,
+        } });
+        return Response.json({ tracks: [track], albums: [album], artists: [artist], playlists: [playlist], next: { albums: 10 } });
+    });
+    vi.stubGlobal('fetch', fetchCatalog);
+    await mount();
+    expect(host.textContent).toContain('recently played tracks, saved albums, and personal playlists');
+    expect(host.textContent).toContain('Sign in with Spotify');
+    const input = host.querySelector<HTMLInputElement>('#spotify-guest-link')!;
+    await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'Daft Punk');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await tab('Search');
+    await tab('Albums (1)');
+    expect(host.querySelector('[aria-label="Card size"]')).toBeTruthy();
+    expect(host.querySelector(`img[src="${album.artwork}"]`)).toBeTruthy();
+    await tab('Load more');
+    expect(host.textContent).toContain('More albums');
+    expect(fetchCatalog).toHaveBeenLastCalledWith('/api/spotify/guest/search?q=Daft+Punk&type=album&offset=10', { signal: expect.any(AbortSignal) });
+    await act(async () => host.querySelector<HTMLButtonElement>(`#spotify-guest-hit-${album.id}`)!.click());
+    expect(host.textContent).toContain('Guest Records');
+    expect(host.textContent).toContain('Disc 2');
+    expect(host.querySelector('ol[aria-label="Collection tracks"]')?.textContent).toContain('Explicit2:00');
+    await tab('Back to results');
+    await tab('Artists (1)');
+    await act(async () => host.querySelector<HTMLButtonElement>(`#spotify-guest-hit-${artist.id}`)!.click());
+    expect(host.querySelector('details summary')?.textContent).toBe('About Daft Punk');
+    expect(host.textContent).toContain('A public bio from Spotify.');
+    expect(host.textContent).toContain('1,234 monthly listeners');
+    expect(host.querySelector('ol[aria-label="Artist top tracks"]')?.textContent).toContain('Guest track');
+    await tab('Back to results');
+    await tab('Playlists (1)');
+    await act(async () => host.querySelector<HTMLButtonElement>(`#spotify-guest-hit-${playlist.id}`)!.click());
+    expect(host.textContent).toContain('First 3 of 40 tracks');
+    expect(host.textContent).toContain('Create local DJ crate');
+    const preview = [...host.querySelectorAll('ol[aria-label="Collection tracks"] li')];
+    expect(preview.map(row => row.textContent)).toEqual(['1Guest trackOpen in Spotify', '2Unavailable track', '3Guest trackOpen in Spotify']);
+    await tab('Back to results');
+    expect(document.activeElement?.id).toBe(`spotify-guest-hit-${playlist.id}`);
+    expect(useStore.getState().spotifyConnected).toBe(false);
+});
+
 it.each([false, true])('offers account views according to OAuth capability %s', async oauthViews => {
     const requests = vi.fn(async (url: string) => new Response(JSON.stringify(
         url === '/api/spotify/account' ? {oauthViews} : {items: []},

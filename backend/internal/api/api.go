@@ -304,6 +304,7 @@ func (a *API) Routes() chi.Router {
 	r.Get("/spotify/credentials", a.getSpotifyCredentials)
 	r.Post("/spotify/credentials", a.saveSpotifyCredentials)
 	r.Get("/spotify/search", a.spotifySearch)
+	spotifyGuest.register(r, a.db)
 	r.Get("/spotify/search/playlists", a.spotifySearchPlaylists)            // Fallback search for first-party playlists
 	r.Get("/spotify/playlists/{id}/scrape", a.spotifyGetPlaylistByScraping) // Get first-party playlist details via scraping
 	r.Get("/spotify/me", a.spotifyGetUserProfile)

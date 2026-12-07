@@ -10,10 +10,14 @@ import React, { useMemo, useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { useStore, useAlbums } from '../store';
 import { Play, ArrowLeft, User, MoreHorizontal, ExternalLink, Shuffle, Disc } from 'lucide-react';
-import { generateGradient, coverBackground, shuffleArray } from '../utils';
+import { formatTime, generateGradient, coverBackground, shuffleArray } from '../utils';
 import { ContextMenuType } from '../types';
 import { isPlexSourcePath, resolveAlbumArtwork } from '../lib/artwork';
 import { splitArtistNames } from '../lib/artistNames';
+import { spotifyTrackToSong } from '../lib/spotifyHelpers';
+import { SpotifyArtistAbout } from '../components/SpotifyArtistAbout';
+import { SpotifyExternalLink } from '../components/SpotifyExternalLink';
+import { useSpotifyLibraryDetails } from '../hooks/useSpotifyLibraryDetails';
 
 export const ArtistDetail: React.FC = () => {
     const { artistName } = useParams<{ artistName: string }>();
@@ -21,6 +25,9 @@ export const ArtistDetail: React.FC = () => {
     const songs = useStore((state) => state.songs);
     const playSong = useStore((state) => state.playSong);
     const openContextMenu = useStore((state) => state.openContextMenu);
+    const spotifyConnected = useStore((state) => state.spotifyConnected);
+    const spotifyAccountProduct = useStore((state) => state.spotifyAccountProduct);
+    const streamingEnabled = useStore((state) => state.streamingEnabled);
     const fetchArtistMetadata = useStore((state) => state.fetchArtistMetadata);
     const artistMetadata = useStore((state) => state.artistMetadata);
     const albumMetadata = useStore((state) => state.albumMetadata);
@@ -71,6 +78,8 @@ export const ArtistDetail: React.FC = () => {
     }, [decodedArtistName, fetchArtistMetadata]);
 
     const metadata = artistMetadata[decodedArtistName];
+    const spotify = useSpotifyLibraryDetails('artist', artistSongs.length > 0 ? metadata : undefined);
+    const spotifyArtist = spotify?.data;
     const artistHasPlex = useMemo(() => artistSongs.some(song => isPlexSourcePath(song.path)), [artistSongs]);
     // Plex artist portraits are synced separately from album artwork. If PMS
     // does not provide one, keep the neutral fallback rather than using an
@@ -116,6 +125,22 @@ export const ArtistDetail: React.FC = () => {
             const shuffled = shuffleArray(artistSongs);
             playSong(shuffled[0], shuffled);
         }
+    };
+
+    const canStreamSpotify = spotifyConnected && spotifyAccountProduct === 'premium' && streamingEnabled;
+
+    const handlePlaySpotifyTrack = (track: { id: string; title: string; artists?: string[]; album?: string; durationMs?: number; artwork?: string }, e: React.MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!canStreamSpotify) return;
+        const song = spotifyTrackToSong({
+            id: track.id,
+            name: track.title,
+            artists: track.artists?.map(a => ({ name: a })),
+            album: track.album ? { name: track.album, images: track.artwork ? [{ url: track.artwork }] : [] } : undefined,
+            duration_ms: track.durationMs || 0,
+        });
+        playSong(song);
     };
 
     return (
@@ -169,6 +194,9 @@ export const ArtistDetail: React.FC = () => {
                         <span className="w-1 h-1 bg-white rounded-full mx-1"></span>
                         <span className="text-text-subtle">{durationHours > 0 ? `${durationHours} hr ${durationMin} min` : `${durationMin} min`}</span>
                     </div>
+                    {spotifyArtist?.monthlyListeners !== undefined && (
+                        <p className="text-sm text-text-secondary">{spotifyArtist.monthlyListeners.toLocaleString()} monthly listeners on Spotify</p>
+                    )}
                 </div>
             </div>
 
@@ -201,16 +229,42 @@ export const ArtistDetail: React.FC = () => {
                     </button>
                 </div>
                 {metadata?.url && (
-                    <a
+                    <SpotifyExternalLink
                         href={metadata.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
                         className="ml-auto flex items-center gap-2 text-xs font-bold text-text-secondary hover:text-white bg-white/5 hover:bg-white/10 px-4 py-2 rounded-full transition-all duration-200"
                     >
                         <ExternalLink size={14} /> Spotify
-                    </a>
+                    </SpotifyExternalLink>
                 )}
             </div>
+
+            {spotifyArtist?.biography && <div className="relative z-10 px-4 sm:px-8 pb-4">
+                <SpotifyArtistAbout key={spotifyArtist.id} name={spotifyArtist.title} biography={spotifyArtist.biography} url={spotifyArtist.url} initiallyOpen />
+            </div>}
+            {!!spotifyArtist?.topTracks?.length && <div className="relative z-10 px-4 sm:px-8 pb-4">
+                <details className="rounded-xl bg-surface-1 p-4 sm:p-6">
+                    <summary className="cursor-pointer font-semibold">Top tracks on Spotify</summary>
+                    <ol className="mt-2 divide-y divide-surface-border">
+                        {spotifyArtist.topTracks.map((track, index) => (
+                            <li key={track.id} className="flex items-center gap-3 py-2">
+                                <span className="w-6 text-center text-text-subtle">{index + 1}</span>
+                                {canStreamSpotify ? (
+                                    <span
+                                        onClick={(e) => handlePlaySpotifyTrack(track, e)}
+                                        className="grow min-w-0 truncate text-brand hover:underline cursor-pointer"
+                                    >
+                                        {track.title}
+                                    </span>
+                                ) : (
+                                    <SpotifyExternalLink href={track.url} className="grow min-w-0 truncate text-brand hover:underline">{track.title}</SpotifyExternalLink>
+                                )}
+                                {!!track.durationMs && <span className="text-text-secondary">{formatTime(track.durationMs / 1000)}</span>}
+                            </li>
+                        ))}
+                    </ol>
+                </details>
+            </div>}
+            {spotify?.unavailable && <p className="relative z-10 px-4 sm:px-8 pb-4 text-sm text-text-secondary">Spotify artist details are temporarily unavailable.</p>}
 
             <div className="px-8 pt-4 pb-6 relative z-10">
                 <h2 className="text-xl font-bold text-text-main flex items-center gap-2">

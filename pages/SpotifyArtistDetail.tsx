@@ -1,4 +1,5 @@
 import { SpotifyAccountNotice } from '../components/SpotifyAccountNotice';
+import { SpotifyArtistAbout } from '../components/SpotifyArtistAbout';
 /** Browses Spotify artist top tracks and bounded discography with account-isolated loading and playback actions. */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
@@ -257,6 +258,9 @@ export const SpotifyArtistDetail: React.FC = () => {
                                     followers
                                 </p>
                             )}
+                            {artist?.monthly_listeners !== undefined && (
+                                <p className="text-text-secondary">{artist.monthly_listeners.toLocaleString()} monthly listeners</p>
+                            )}
                             {(!current || view.profile.loading) && (
                                 <p
                                     role="status"
@@ -270,6 +274,9 @@ export const SpotifyArtistDetail: React.FC = () => {
                                 failure(view.profile.error)}
                         </div>
                     </header>
+                    {artist?.biography && <div className="mb-6">
+                        <SpotifyArtistAbout name={artist.name} biography={artist.biography} url={`https://open.spotify.com/artist/${encodeURIComponent(artist.id)}`} />
+                    </div>}
                     <div className="flex flex-wrap items-center gap-3 mb-6">
                         <Button
                             variant="primary"

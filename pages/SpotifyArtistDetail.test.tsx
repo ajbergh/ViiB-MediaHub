@@ -38,6 +38,8 @@ const profile = {
     name: 'Result Artist',
     images: [],
     followers: { total: 42 },
+    biography: 'An artist biography from Spotify.',
+    monthly_listeners: 1234,
 };
 const releases = {
     items: [
@@ -128,6 +130,8 @@ describe('Spotify artist detail', () => {
     it('renders profile, top tracks, albums and singles, with complete top-track playback and queue context', async () => {
         await mount();
         expect(host.textContent).toContain('Result Artist');
+        expect(host.querySelector('details summary')?.textContent).toBe('About Result Artist');
+        expect(host.textContent).toContain('1,234 monthly listeners');
         expect(host.textContent).toContain('42 followers');
         expect(host.textContent).toContain('Artist Album');
         expect(host.textContent).toContain('Artist Single');

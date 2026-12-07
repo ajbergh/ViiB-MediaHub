@@ -19,6 +19,8 @@ import { AlbumLikeButton } from '../components/AlbumLikeButton';
 import { AlbumMetadataDialog } from '../components/AlbumMetadataDialog';
 import { Button } from '../components/ui/Button';
 import { isPlexSourcePath, resolveAlbumArtwork } from '../lib/artwork';
+import { useSpotifyLibraryDetails } from '../hooks/useSpotifyLibraryDetails';
+import { SpotifyExternalLink } from '../components/SpotifyExternalLink';
 
 const AlbumHeader: React.FC<{ context?: any }> = ({ context }) => {
     if (!context) return null;
@@ -31,6 +33,8 @@ const AlbumHeader: React.FC<{ context?: any }> = ({ context }) => {
         albumObject,
         coverUrl,
         metadata,
+        spotifyReleaseDate,
+        spotifyLabel,
         metadataKey,
         firstSong,
         artist,
@@ -112,7 +116,7 @@ const AlbumHeader: React.FC<{ context?: any }> = ({ context }) => {
                         </div>
                         <span className="w-1 h-1 bg-white rounded-full mx-1"></span>
                         <span>
-                          {metadata?.releaseDate ? new Date(metadata.releaseDate).getFullYear() : (year || 'Unknown Year')}
+                          {metadata?.releaseDate ? new Date(metadata.releaseDate).getFullYear() : (year || spotifyReleaseDate?.slice(0, 4) || 'Unknown Year')}
                           {originalYear && originalYear !== year && (
                             <span className="text-text-subtle ml-1">(Originally: {originalYear})</span>
                           )}
@@ -127,6 +131,7 @@ const AlbumHeader: React.FC<{ context?: any }> = ({ context }) => {
                             </>
                         )}
                     </div>
+                    {spotifyLabel && <p className="text-sm text-text-secondary">{spotifyLabel} · Spotify</p>}
                 </div>
             </div>
 
@@ -160,14 +165,12 @@ const AlbumHeader: React.FC<{ context?: any }> = ({ context }) => {
                         Edit metadata
                     </Button>
                     {metadata?.url && (
-                        <a
+                        <SpotifyExternalLink
                             href={metadata.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
                             className="sm:ml-auto flex items-center gap-2 text-xs font-bold text-text-secondary hover:text-text-main bg-white/5 hover:bg-white/10 px-4 py-2 rounded-full transition-all duration-200"
                         >
                             <ExternalLink size={14} /> Spotify
-                        </a>
+                        </SpotifyExternalLink>
                     )}
                     <button
                         type="button"
@@ -262,6 +265,8 @@ export const AlbumDetail: React.FC = () => {
     const originalYear = firstSong?.originalYear;
     const metadataKey = `${decodedAlbumName}::${artist}`;
     const metadata = albumMetadata[metadataKey];
+    const spotifyAlbum = useSpotifyLibraryDetails('album', firstSong ? metadata : undefined)?.data;
+    const explicitSpotifyIds = useMemo(() => new Set(spotifyAlbum?.collection?.tracks.flatMap(track => track?.explicit ? [track.id] : [])), [spotifyAlbum]);
 
     const handleRefreshMetadata = async () => {
         if (!decodedAlbumName || !artist || isRefreshing) return;
@@ -346,6 +351,8 @@ export const AlbumDetail: React.FC = () => {
         albumObject,
         coverUrl,
         metadata,
+        spotifyReleaseDate: spotifyAlbum?.releaseDate,
+        spotifyLabel: spotifyAlbum?.label,
         metadataKey,
         firstSong,
         artist,
@@ -416,7 +423,10 @@ export const AlbumDetail: React.FC = () => {
 
                                 <div className="flex flex-col min-w-0">
                                     <span className={`text-base font-medium truncate ${isCurrent ? 'text-brand' : 'text-text-main'}`}>{song.title}</span>
-                                    <span className="text-sm text-text-secondary group-hover:text-text-main truncate transition-all duration-200">{song.artist}</span>
+                                    <span className="text-sm text-text-secondary group-hover:text-text-main truncate transition-all duration-200">
+                                        {song.spotifyId && explicitSpotifyIds.has(song.spotifyId) && <span className="mr-2 rounded bg-surface-3 px-1 text-xs">Explicit</span>}
+                                        {song.artist}
+                                    </span>
                                 </div>
 
                                 <div className="hidden md:block text-right pr-4 text-text-secondary text-sm font-mono opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-all duration-200">

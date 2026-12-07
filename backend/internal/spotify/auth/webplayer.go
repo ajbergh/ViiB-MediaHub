@@ -39,6 +39,8 @@ type webPlayerFlight struct {
 type WebPlayerProvider struct {
 	mu         sync.Mutex
 	cookie     string
+	anonymous  bool
+	closed     bool
 	contract   WebPlayerContract
 	client     *http.Client
 	now        func() time.Time
@@ -57,6 +59,15 @@ func NewWebPlayerProvider(cookie string, contract WebPlayerContract, opts WebPla
 			return nil, ErrAuthenticationRequired
 		}
 	}
+	return newWebPlayerProvider(cookie, false, contract, opts)
+}
+
+// NewAnonymousWebPlayerProvider accepts only Spotify-issued anonymous tokens.
+func NewAnonymousWebPlayerProvider(contract WebPlayerContract, opts WebPlayerOptions) (*WebPlayerProvider, error) {
+	return newWebPlayerProvider("", true, contract, opts)
+}
+
+func newWebPlayerProvider(cookie string, anonymous bool, contract WebPlayerContract, opts WebPlayerOptions) (*WebPlayerProvider, error) {
 	if contract.Version == "" || len(contract.Secret) == 0 || contract.AppVersion == "" || contract.Revision == "" {
 		return nil, ErrDisabled
 	}
@@ -79,7 +90,7 @@ func NewWebPlayerProvider(cookie string, contract WebPlayerContract, opts WebPla
 		now = time.Now
 	}
 	contract.Secret = append([]byte(nil), contract.Secret...)
-	return &WebPlayerProvider{cookie: cookie, contract: contract, client: &client, now: now, generation: 1}, nil
+	return &WebPlayerProvider{cookie: cookie, anonymous: anonymous, contract: contract, client: &client, now: now, generation: 1}, nil
 }
 
 // CachedLifetime exposes only non-secret renewal evidence, without fetching a
@@ -98,6 +109,7 @@ func (p *WebPlayerProvider) Disconnect() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.cookie = ""
+	p.closed = true
 	p.cached = Token{}
 	p.generation++
 	if p.flight != nil {
@@ -109,7 +121,7 @@ func (p *WebPlayerProvider) get(ctx context.Context, rejected *Token) (Token, er
 		return Token{}, err
 	}
 	p.mu.Lock()
-	if p.cookie == "" {
+	if p.closed {
 		p.mu.Unlock()
 		return Token{}, ErrAuthenticationRequired
 	}
@@ -127,7 +139,7 @@ func (p *WebPlayerProvider) get(ctx context.Context, rejected *Token) (Token, er
 		case <-flight.done:
 			p.mu.Lock()
 			defer p.mu.Unlock()
-			if p.cookie == "" {
+			if p.closed {
 				return Token{}, ErrAuthenticationRequired
 			}
 			return flight.token, flight.err
@@ -141,7 +153,7 @@ func (p *WebPlayerProvider) get(ctx context.Context, rejected *Token) (Token, er
 	token, err := p.fetch(workCtx, cookie, generation)
 	cancel()
 	p.mu.Lock()
-	if generation != p.generation || p.cookie == "" {
+	if generation != p.generation || p.closed {
 		token, err = Token{}, ErrAuthenticationRequired
 	}
 	if err == nil {
@@ -202,11 +214,11 @@ func (p *WebPlayerProvider) fetch(ctx context.Context, cookie string, generation
 	if reply.IsAnonymous == nil {
 		return Token{}, ErrProviderChanged
 	}
-	if *reply.IsAnonymous {
+	if *reply.IsAnonymous != p.anonymous {
 		return Token{}, ErrAuthenticationRequired
 	}
 	expiry := time.UnixMilli(reply.Expiry)
-	if reply.AccessToken == "" || !p.now().Add(time.Minute).Before(expiry) {
+	if reply.AccessToken == "" || (p.anonymous && reply.ClientID == "") || !p.now().Add(time.Minute).Before(expiry) {
 		return Token{}, ErrProviderChanged
 	}
 	token := NewToken(reply.AccessToken, WebPlayer, expiry, generation)

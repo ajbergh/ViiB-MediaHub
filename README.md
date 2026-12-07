@@ -15,13 +15,15 @@
   <a href="docs/index.md">Documentation</a>
 </p>
 
-![ViiB Home with featured albums, colorful personalized mixes, and the music library](assets/screenshots/home.png)
+https://github.com/user-attachments/assets/ae743aad-347b-4bbe-be5a-2788e396ce02
 
 ## Meet your next favorite way to listen
 
 Bring your local files and Plex music together in one library. Rediscover forgotten favorites, browse a wall of album art, or describe a mood and let AI Smart Mix build the soundtrack. When you want to take the controls, step into a two-deck DJ workspace with waveforms, effects, hot cues, and headphone monitoring.
 
 ViiB runs on your own computer, as a native desktop app or a local server in your browser. Your catalog, playlists, likes, and listening history live locally. Spotify and your choice of AI provider add optional ways to explore and create.
+
+![ViiB Home with featured albums, colorful personalized mixes, and the music library](assets/screenshots/home.png)
 
 ## Features
 
@@ -61,17 +63,23 @@ Choose Playlist or DJ Mode, describe what you want to hear, and set a target dur
 
 A dedicated performance workspace with blue and purple decks, a central mixer, effects, cue controls, and a library drawer. Load pre-generated `.viibstems` packages from adjacent folders or separate Stem Libraries.
 
-![Two-deck DJ workspace with mixer, effects, hot cues, and sampler](assets/screenshots/dj-mode.png)
+![Two-deck DJ workspace playing tracks with waveforms, mixer, effects, hot cues, and sampler](assets/screenshots/dj-mode.png)
 
 DJ Mode requires a desktop viewport at least **1440 CSS pixels wide**. MIDI and separate output routing depend on browser/device support. Track analysis and cue suggestions are advisory; professional accuracy and calibration gates remain open. ViiB plays stem packages; it does not generate stems. [Explore DJ Mode →](docs/dj-mode.md)
+
+### Party Mode and Milkdrop visuals
+
+Switch Now Playing into full-screen Party Mode with layered WebGL Milkdrop presets, reactive artwork, and synced lyrics.
+
+![Party Mode with floating album artwork over the Milkdrop WebGL visualizer](assets/screenshots/party-mode.png)
 
 ### More ways to explore
 
 Browse Spotify in its own workspace. The desktop app offers default-browser sign-in, including Safari, for Spotify Web API features. A Premium Web Player connection enables streaming and downloads. Scan completed files into your local library for local playback.
 
-![Spotify sign-in screen explaining how to connect an account](assets/screenshots/spotify.png)
+![Spotify workspace showing Saved Albums and an active Web Player connection](assets/screenshots/spotify.png)
 
-Screenshots were captured from the live app at 1440 × 900. Artwork, counts, account state, and analysis progress reflect the capture library.
+Screenshots were captured from the live app at desktop resolution (1440 × 900 or wider). Artwork, counts, account state, and analysis progress reflect the capture library (with account identifiers masked).
 
 ## Quick Start
 

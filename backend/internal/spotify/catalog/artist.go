@@ -4,9 +4,11 @@ package catalog
 import (
 	"context"
 	"encoding/json"
-	"github.com/ajbergh/viib-mediahub/internal/spotify/auth"
 	"net/url"
 	"strings"
+
+	"github.com/ajbergh/viib-mediahub/internal/spotify/auth"
+	"golang.org/x/net/html"
 )
 
 // Fixed protocol facts from Spotui f9d05b6450e730469d15f30f9dd4bc790db794db.
@@ -14,8 +16,10 @@ const artistHash = "5b9e64f43843fa3a9b6a98543600299b0a2cbbbccfdcdcef2402eb9c1017
 
 type Artist struct {
 	ArtistSummary
-	Genres     []string `json:"genres"`
-	Popularity *int     `json:"popularity"`
+	Genres           []string `json:"genres"`
+	Popularity       *int     `json:"popularity"`
+	Biography        string   `json:"biography,omitempty"`
+	MonthlyListeners *int     `json:"monthly_listeners,omitempty"`
 }
 type ArtistTopTracks struct {
 	Tracks []*Track `json:"tracks"`
@@ -112,6 +116,16 @@ func (c *Client) ArtistOverview(ctx context.Context, token auth.Token, id string
 		return Artist{}, ArtistTopTracks{}, ErrSchema
 	}
 	artist := Artist{ArtistSummary: *summary, Genres: []string{}}
+	var about struct {
+		Profile struct{ Biography struct{ Text string } }
+		Stats   struct{ MonthlyListeners *int }
+	}
+	if json.Unmarshal(reply.Data.Artist, &about) == nil {
+		artist.Biography = artistBiographyText(about.Profile.Biography.Text)
+		if about.Stats.MonthlyListeners != nil && *about.Stats.MonthlyListeners >= 0 {
+			artist.MonthlyListeners = about.Stats.MonthlyListeners
+		}
+	}
 	tracks := ArtistTopTracks{Tracks: []*Track{}}
 	if !includeTracks {
 		return artist, tracks, nil
@@ -131,7 +145,7 @@ func (c *Client) ArtistOverview(ctx context.Context, token auth.Token, id string
 		} `json:"discography"`
 	}
 	if json.Unmarshal(reply.Data.Artist, &wire) != nil || wire.Discography == nil || wire.Discography.Top == nil || wire.Discography.Top.Items == nil || len(wire.Discography.Top.Items) > 100 {
-		return Artist{}, ArtistTopTracks{}, ErrSchema
+		return artist, ArtistTopTracks{}, ErrSchema
 	}
 	albums := map[string]albumWire{}
 	for _, item := range wire.Discography.Top.Items {
@@ -144,13 +158,13 @@ func (c *Client) ArtistOverview(ctx context.Context, token auth.Token, id string
 		if item.Track.Album.Name == "" {
 			albumID, err := uriID(item.Track.Album.URI, "album")
 			if err != nil {
-				return Artist{}, ArtistTopTracks{}, err
+				return artist, ArtistTopTracks{}, err
 			}
 			parent, ok := albums[albumID]
 			if !ok {
 				full, err := c.Album(ctx, token, AlbumQuery{ID: albumID, Limit: 1})
 				if err != nil {
-					return Artist{}, ArtistTopTracks{}, err
+					return artist, ArtistTopTracks{}, err
 				}
 				names := artistList{Items: []artistWire{}}
 				for _, a := range full.Artists {
@@ -165,13 +179,40 @@ func (c *Client) ArtistOverview(ctx context.Context, token auth.Token, id string
 		}
 		raw, err := json.Marshal(map[string]any{"item": map[string]any{"data": item.Track.trackWire}})
 		if err != nil {
-			return Artist{}, ArtistTopTracks{}, ErrSchema
+			return artist, ArtistTopTracks{}, ErrSchema
 		}
 		track, err := normalizeTrack(raw)
 		if err != nil || track == nil {
-			return Artist{}, ArtistTopTracks{}, ErrSchema
+			return artist, ArtistTopTracks{}, ErrSchema
 		}
 		tracks.Tracks = append(tracks.Tracks, track)
 	}
 	return artist, tracks, nil
+}
+
+// Spotify bios can contain linked names and other markup. Keep their text only.
+func artistBiographyText(markup string) string {
+	tokens := html.NewTokenizer(strings.NewReader(markup))
+	var body strings.Builder
+	for token := tokens.Next(); token != html.ErrorToken; token = tokens.Next() {
+		switch token {
+		case html.TextToken:
+			body.Write(tokens.Text())
+		case html.StartTagToken, html.EndTagToken, html.SelfClosingTagToken:
+			name, _ := tokens.TagName()
+			switch string(name) {
+			case "script", "style":
+				if token == html.StartTagToken {
+					tokens.Next()
+				}
+			case "p", "div", "br", "li":
+				body.WriteByte(' ')
+			}
+		}
+	}
+	plain := strings.Join(strings.Fields(body.String()), " ")
+	if characters := []rune(plain); len(characters) > 1500 {
+		return strings.TrimSpace(string(characters[:1499])) + "…"
+	}
+	return plain
 }
