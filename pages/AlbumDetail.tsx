@@ -20,6 +20,7 @@ import { AlbumMetadataDialog } from '../components/AlbumMetadataDialog';
 import { Button } from '../components/ui/Button';
 import { isPlexSourcePath, resolveAlbumArtwork } from '../lib/artwork';
 import { useSpotifyLibraryDetails } from '../hooks/useSpotifyLibraryDetails';
+import { SpotifyExternalLink } from '../components/SpotifyExternalLink';
 
 const AlbumHeader: React.FC<{ context?: any }> = ({ context }) => {
     if (!context) return null;
@@ -164,14 +165,12 @@ const AlbumHeader: React.FC<{ context?: any }> = ({ context }) => {
                         Edit metadata
                     </Button>
                     {metadata?.url && (
-                        <a
+                        <SpotifyExternalLink
                             href={metadata.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
                             className="sm:ml-auto flex items-center gap-2 text-xs font-bold text-text-secondary hover:text-text-main bg-white/5 hover:bg-white/10 px-4 py-2 rounded-full transition-all duration-200"
                         >
                             <ExternalLink size={14} /> Spotify
-                        </a>
+                        </SpotifyExternalLink>
                     )}
                     <button
                         type="button"

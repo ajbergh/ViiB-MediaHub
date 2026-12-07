@@ -30,6 +30,7 @@ export function SpotifyGuestCrate({ playlist }: { playlist: GuestSpotifyMetadata
             const response = await fetch(`/api/spotify/guest/playlist/${playlist.id}/crate`, { signal });
             if (!response.ok) {
                 const error = await response.json().catch(() => ({}));
+                if (response.status === 504) throw new Error('Spotify took too long to load this playlist. Try again.');
                 throw new Error(response.status >= 500 ? 'Could not load the public Spotify playlist. Try again.' : error.error || 'Could not load the public Spotify playlist.');
             }
             const data: GuestSpotifyMetadata = await response.json();
@@ -147,7 +148,8 @@ function CrateAnalysis({ feature }: { feature?: TrackAnalysisFeature }) {
         try {
             const grid = await api.getTrackBeatGrid(feature.songId, controller.signal);
             const patch = resolvedGridPatch(feature, grid, 0);
-            const ready = canSyncBeatGrid({ beatGrid: patch.beatGrid ?? null, beatGridSource: patch.beatGridSource ?? 'unknown', beatGridLocked: patch.beatGridLocked ?? false });
+            const sameSource = !feature.sourceFingerprint || feature.sourceFingerprint === grid.sourceFingerprint;
+            const ready = sameSource && canSyncBeatGrid({ beatGrid: patch.beatGrid ?? null, beatGridSource: patch.beatGridSource ?? 'unknown', beatGridLocked: patch.beatGridLocked ?? false });
             if (!controller.signal.aborted) setVerified({ feature, ready });
         } catch {
             if (!controller.signal.aborted) setVerified({ feature, ready: false });

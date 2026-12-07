@@ -23,12 +23,9 @@ func (g *guestSpotifyCatalog) cratePlaylist(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	var result guestSpotifyMetadata
-	err := g.runWithTimeout(r.Context(), 25*time.Second, func(ctx context.Context, token auth.Token) error {
-		var err error
-		result, err = g.readCratePlaylist(ctx, token, id)
-		return err
-	})
+	ctx, cancel := context.WithTimeout(r.Context(), time.Minute)
+	defer cancel()
+	result, err := g.readCratePlaylist(ctx, id)
 	if err == nil {
 		respondJSON(w, result)
 		return
@@ -41,6 +38,8 @@ func (g *guestSpotifyCatalog) cratePlaylist(w http.ResponseWriter, r *http.Reque
 		respondError(w, http.StatusTooManyRequests, "Spotify is temporarily rate limiting public playlist requests")
 	case errors.Is(err, errGuestPlaylistChanged):
 		respondError(w, http.StatusConflict, "The Spotify playlist changed while loading. Try again.")
+	case errors.Is(err, context.DeadlineExceeded):
+		respondError(w, http.StatusGatewayTimeout, "Spotify took too long to load this playlist. Try again.")
 	case errors.Is(err, auth.ErrAuthenticationRequired), status == http.StatusForbidden, status == http.StatusNotFound:
 		respondError(w, http.StatusNotFound, "This playlist is unavailable in Spotify's public catalog")
 	default:
@@ -48,7 +47,7 @@ func (g *guestSpotifyCatalog) cratePlaylist(w http.ResponseWriter, r *http.Reque
 	}
 }
 
-func (g *guestSpotifyCatalog) readCratePlaylist(ctx context.Context, token auth.Token, id string) (guestSpotifyMetadata, error) {
+func (g *guestSpotifyCatalog) readCratePlaylist(ctx context.Context, id string) (guestSpotifyMetadata, error) {
 	const pageSize = 50
 	const maxPages = 25
 	var result guestSpotifyMetadata
@@ -58,7 +57,13 @@ func (g *guestSpotifyCatalog) readCratePlaylist(ctx context.Context, token auth.
 		if result.Collection != nil {
 			offset = len(result.Collection.Tracks)
 		}
-		playlist, err := g.catalog.Playlist(ctx, token, catalog.PlaylistQuery{ID: id, Limit: min(pageSize, guestCrateTrackLimit-offset), Offset: offset})
+		var playlist catalog.Playlist
+		// Release the guest request gate between pages so browsing can proceed during a long import.
+		err := g.run(ctx, func(pageCtx context.Context, token auth.Token) error {
+			var err error
+			playlist, err = g.catalog.Playlist(pageCtx, token, catalog.PlaylistQuery{ID: id, Limit: min(pageSize, guestCrateTrackLimit-offset), Offset: offset})
+			return err
+		})
 		if err != nil {
 			return guestSpotifyMetadata{}, err
 		}

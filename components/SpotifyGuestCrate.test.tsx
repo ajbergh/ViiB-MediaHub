@@ -57,8 +57,9 @@ it('reviews a signed-out crate, saves selected copies in order and filters trans
         local('copy-b', 'Two copies'),
         local('plex', 'Missing track', { source: 'plex' }),
     ] });
-    mocks.rows.set('first', { songId: 'first', bpm: 125.5, camelotKey: '8A', energyLevel: 7, hasManualBeatGrid: true });
-    mocks.beatgrid.mockResolvedValue({ beats: [0, 0.5], downbeatIndices: [0], locked: true, provenance: 'manual' });
+    mocks.rows.set('first', { songId: 'first', bpm: 125.5, camelotKey: '8A', energyLevel: 7, hasManualBeatGrid: true, sourceFingerprint: 'current-file' });
+    mocks.beatgrid.mockResolvedValueOnce({ beats: [0, 0.5], downbeatIndices: [0], locked: true, provenance: 'manual', sourceFingerprint: 'older-file' });
+    mocks.beatgrid.mockResolvedValue({ beats: [0, 0.5], downbeatIndices: [0], locked: true, provenance: 'manual', sourceFingerprint: 'current-file' });
     mocks.recommendations.mockResolvedValue({ recommendations: [
         { songId: 'copy-b', title: 'Two copies', artist: 'Fixture Artist', score: .9, components: [] },
         { songId: 'wrong', title: 'Outside crate', artist: 'Fixture Artist', score: .99, components: [] },
@@ -69,6 +70,9 @@ it('reviews a signed-out crate, saves selected copies in order and filters trans
     expect(fetchPlaylist).toHaveBeenCalledExactlyOnceWith(`/api/spotify/guest/playlist/${playlistId}/crate`, { signal: expect.any(AbortSignal) });
     expect(host.textContent).toContain('2 selected · 1 missing · 1 unavailable · 1 unselected');
     expect(host.textContent).toContain('125.5 BPM · 8A · Energy 7/10 · Manual beatgrid on file');
+    await click('Verify beatgrid');
+    expect(host.textContent).toContain('Beatgrid needs review');
+    expect(host.textContent).not.toContain('Beatgrid ready for sync');
     await click('Verify beatgrid');
     expect(host.textContent).toContain('Beatgrid ready for sync');
     const ambiguous = host.querySelector<HTMLSelectElement>('select[aria-label="Local copy for entry 3"]')!;

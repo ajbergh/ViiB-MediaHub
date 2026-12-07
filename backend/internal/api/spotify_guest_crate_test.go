@@ -29,6 +29,7 @@ func TestSpotifyGuestCratePlaylist(t *testing.T) {
 		{"ordered", http.StatusOK, []int{0, 2}},
 		{"playlist changed", http.StatusConflict, []int{0, 2}},
 		{"private playlist", http.StatusNotFound, []int{0}},
+		{"large playlist", http.StatusOK, []int{0, 50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 550, 600, 650, 700, 750, 800, 850, 900, 950}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var offsets []int
@@ -65,7 +66,11 @@ func TestSpotifyGuestCratePlaylist(t *testing.T) {
 					offsets = append(offsets, offset)
 					revision := "one"
 					items := track + "," + missing
-					if offset == 2 {
+					total := 4
+					if tc.name == "large playlist" {
+						total = 1050
+						items = strings.TrimSuffix(strings.Repeat(track+",", 50), ",")
+					} else if offset == 2 {
 						items = track + "," + track
 						if tc.name == "playlist changed" {
 							revision = "two"
@@ -73,7 +78,7 @@ func TestSpotifyGuestCratePlaylist(t *testing.T) {
 					} else if offset != 0 {
 						t.Fatalf("unexpected offset %d", offset)
 					}
-					body = fmt.Sprintf(`{"data":{"playlistV2":{"__typename":"Playlist","uri":"spotify:playlist:%s","name":"Fixture playlist","public":%t,"revisionId":"%s","content":{"totalCount":4,"items":[%s]}}}}`, id, tc.name != "private playlist", revision, items)
+					body = fmt.Sprintf(`{"data":{"playlistV2":{"__typename":"Playlist","uri":"spotify:playlist:%s","name":"Fixture playlist","public":%t,"revisionId":"%s","content":{"totalCount":%d,"items":[%s]}}}}`, id, tc.name != "private playlist", revision, total, items)
 				default:
 					t.Fatalf("unexpected upstream path: %s", r.URL.Path)
 				}
@@ -101,6 +106,12 @@ func TestSpotifyGuestCratePlaylist(t *testing.T) {
 			var detail guestSpotifyMetadata
 			if err := json.Unmarshal(response.Body.Bytes(), &detail); err != nil {
 				t.Fatal(err)
+			}
+			if tc.name == "large playlist" {
+				if detail.Collection == nil || detail.Collection.Total != 1050 || len(detail.Collection.Tracks) != guestCrateTrackLimit {
+					t.Fatal("large playlist did not expose the bounded prefix and full count")
+				}
+				return
 			}
 			if detail.Collection == nil || detail.Collection.Total != 4 {
 				t.Fatal("missing playlist collection")

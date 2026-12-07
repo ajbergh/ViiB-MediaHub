@@ -50,11 +50,7 @@ func (g *guestSpotifyCatalog) register(r chi.Router, database *db.DB) {
 }
 
 func (g *guestSpotifyCatalog) run(ctx context.Context, read func(context.Context, auth.Token) error) error {
-	return g.runWithTimeout(ctx, 10*time.Second, read)
-}
-
-func (g *guestSpotifyCatalog) runWithTimeout(ctx context.Context, timeout time.Duration, read func(context.Context, auth.Token) error) error {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	select {
 	case g.gate <- struct{}{}:

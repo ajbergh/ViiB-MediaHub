@@ -6,6 +6,7 @@ import { formatTime } from '../utils';
 import type { GuestSpotifyMetadata as GuestMetadata } from '../services/spotifyGuest';
 import { SpotifyArtistAbout } from './SpotifyArtistAbout';
 import { SpotifyGuestCrate } from './SpotifyGuestCrate';
+import { SpotifyExternalLink } from './SpotifyExternalLink';
 import { SpotifyCatalogCover, SpotifyCatalogGrid, spotifyCatalogCardClass, SpotifySearchCategories, spotifySearchCategories, type SpotifySearchCategory } from './SpotifySearchResults';
 import { Button } from './ui/Button';
 import { CardSizeSlider } from './ui/CardSizeSlider';
@@ -47,8 +48,8 @@ function GuestTrackList({ tracks, label }: { tracks: (GuestMetadata | null)[]; l
                                 </div>
                             </div>
                             {track.durationMs ? <span className="hidden sm:block text-sm text-text-subtle font-mono">{formatTime(track.durationMs / 1000)}</span> : null}
-                            <a href={track.url} target="_blank" rel="noreferrer" aria-label={`Open ${track.title} in Spotify`}
-                                className="text-brand text-sm underline shrink-0">Open in Spotify</a>
+                            <SpotifyExternalLink href={track.url} aria-label={`Open ${track.title} in Spotify`}
+                                className="text-brand text-sm underline shrink-0">Open in Spotify</SpotifyExternalLink>
                         </> : <span className="text-text-secondary">Unavailable track</span>}
                     </li>
                 </React.Fragment>;
@@ -182,7 +183,7 @@ export function SpotifyGuestLookup({ cardColumns, onCardColumnsChange }: {
                             {result.explicit && <p className="text-sm text-text-secondary">Explicit</p>}
                             <div className="mt-2 flex items-center flex-wrap gap-3">
                                 {localCopy && <Button size="sm" onClick={() => void playSong(localCopy)}>Play local copy</Button>}
-                                <a href={result.url} target="_blank" rel="noreferrer" className="text-brand underline">Open in Spotify</a>
+                                <SpotifyExternalLink href={result.url} className="text-brand underline">Open in Spotify</SpotifyExternalLink>
                             </div>
                             {!result.collection && (result.kind === 'album' || result.kind === 'playlist') && (
                                 <p className="mt-2 text-sm text-text-secondary">The track list is unavailable in MediaHub.</p>

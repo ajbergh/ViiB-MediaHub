@@ -15,6 +15,7 @@ import { ContextMenuType } from '../types';
 import { isPlexSourcePath, resolveAlbumArtwork } from '../lib/artwork';
 import { splitArtistNames } from '../lib/artistNames';
 import { SpotifyArtistAbout } from '../components/SpotifyArtistAbout';
+import { SpotifyExternalLink } from '../components/SpotifyExternalLink';
 import { useSpotifyLibraryDetails } from '../hooks/useSpotifyLibraryDetails';
 
 export const ArtistDetail: React.FC = () => {
@@ -208,14 +209,12 @@ export const ArtistDetail: React.FC = () => {
                     </button>
                 </div>
                 {metadata?.url && (
-                    <a
+                    <SpotifyExternalLink
                         href={metadata.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
                         className="ml-auto flex items-center gap-2 text-xs font-bold text-text-secondary hover:text-white bg-white/5 hover:bg-white/10 px-4 py-2 rounded-full transition-all duration-200"
                     >
                         <ExternalLink size={14} /> Spotify
-                    </a>
+                    </SpotifyExternalLink>
                 )}
             </div>
 
@@ -229,7 +228,7 @@ export const ArtistDetail: React.FC = () => {
                         {spotifyArtist.topTracks.map((track, index) => (
                             <li key={track.id} className="flex items-center gap-3 py-2">
                                 <span className="w-6 text-center text-text-subtle">{index + 1}</span>
-                                <a href={track.url} target="_blank" rel="noreferrer" className="grow min-w-0 truncate text-brand hover:underline">{track.title}</a>
+                                <SpotifyExternalLink href={track.url} className="grow min-w-0 truncate text-brand hover:underline">{track.title}</SpotifyExternalLink>
                                 {!!track.durationMs && <span className="text-text-secondary">{formatTime(track.durationMs / 1000)}</span>}
                             </li>
                         ))}
