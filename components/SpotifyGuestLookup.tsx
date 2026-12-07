@@ -3,6 +3,7 @@ import { ArrowLeft, Music, Search } from 'lucide-react';
 import { parseSpotifyLink } from '../lib/spotifyLinks';
 import { useStore } from '../store';
 import { formatTime } from '../utils';
+import { SpotifyArtistAbout } from './SpotifyArtistAbout';
 import { SpotifyCatalogCover, SpotifyCatalogGrid, spotifyCatalogCardClass, SpotifySearchCategories, spotifySearchCategories, type SpotifySearchCategory } from './SpotifySearchResults';
 import { Button } from './ui/Button';
 import { CardSizeSlider } from './ui/CardSizeSlider';
@@ -19,6 +20,13 @@ type GuestMetadata = {
     durationMs?: number;
     releaseDate?: string;
     owner?: string;
+    biography?: string;
+    monthlyListeners?: number;
+    topTracks?: GuestMetadata[];
+    label?: string;
+    discNumber?: number;
+    trackNumber?: number;
+    explicit?: boolean;
     collection?: { tracks: (GuestMetadata | null)[]; total: number };
 };
 
@@ -36,6 +44,36 @@ function TrackArtwork({ artwork }: { artwork?: string }) {
     return <span className="w-10 h-10 rounded overflow-hidden shrink-0 bg-surface-3 flex items-center justify-center">
         {artwork ? <img src={artwork} alt="" className="w-full h-full object-cover" /> : <Music size={16} className="text-text-subtle" />}
     </span>;
+}
+
+function GuestTrackList({ tracks, label }: { tracks: (GuestMetadata | null)[]; label: string }) {
+    const showDiscs = tracks.some(track => (track?.discNumber ?? 0) > 1);
+    let disc: number | undefined;
+    return (
+        <ol aria-label={label} className="bg-surface-1 rounded-xl overflow-hidden">
+            {tracks.map((track, index) => {
+                const discBreak = showDiscs && track?.discNumber !== undefined && track.discNumber !== disc;
+                if (discBreak) disc = track.discNumber;
+                return <React.Fragment key={index}>
+                    {discBreak && <li className="px-3 pt-3 text-sm font-semibold text-text-secondary">Disc {disc}</li>}
+                    <li className="flex items-center gap-3 p-3 border-b border-surface-border last:border-0">
+                        <span className="w-6 shrink-0 text-center text-text-subtle">{track?.trackNumber ?? index + 1}</span>
+                        {track ? <><TrackArtwork artwork={track.artwork} />
+                            <div className="grow min-w-0"><div className="truncate">{track.title}</div>
+                                <div className="text-sm text-text-secondary truncate">
+                                    {track.explicit && <span className="mr-2 rounded bg-surface-3 px-1 text-xs">Explicit</span>}
+                                    {track.artists?.join(', ')}
+                                </div>
+                            </div>
+                            {track.durationMs ? <span className="hidden sm:block text-sm text-text-subtle font-mono">{formatTime(track.durationMs / 1000)}</span> : null}
+                            <a href={track.url} target="_blank" rel="noreferrer" aria-label={`Open ${track.title} in Spotify`}
+                                className="text-brand text-sm underline shrink-0">Open in Spotify</a>
+                        </> : <span className="text-text-secondary">Unavailable track</span>}
+                    </li>
+                </React.Fragment>;
+            })}
+        </ol>
+    );
 }
 
 export function SpotifyGuestLookup({ cardColumns, onCardColumnsChange }: {
@@ -156,9 +194,11 @@ export function SpotifyGuestLookup({ cardColumns, onCardColumnsChange }: {
                             <p className="capitalize text-text-secondary">Spotify {result.kind}</p>
                             <h2 ref={heading} tabIndex={-1} className="break-words text-section font-semibold">{result.title}</h2>
                             <p className="break-words text-text-secondary">
-                                {[result.artists?.join(', '), result.album, result.owner, result.releaseDate,
+                                {[result.artists?.join(', '), result.album, result.owner, result.releaseDate, result.label,
                                     result.durationMs ? formatTime(result.durationMs / 1000) : undefined].filter(Boolean).join(' · ')}
                             </p>
+                            {result.monthlyListeners !== undefined && <p className="text-text-secondary">{result.monthlyListeners.toLocaleString()} monthly listeners</p>}
+                            {result.explicit && <p className="text-sm text-text-secondary">Explicit</p>}
                             <div className="mt-2 flex items-center flex-wrap gap-3">
                                 {localCopy && <Button size="sm" onClick={() => void playSong(localCopy)}>Play local copy</Button>}
                                 <a href={result.url} target="_blank" rel="noreferrer" className="text-brand underline">Open in Spotify</a>
@@ -168,22 +208,17 @@ export function SpotifyGuestLookup({ cardColumns, onCardColumnsChange }: {
                             )}
                         </div>
                     </div>
+                    {result.biography && <SpotifyArtistAbout name={result.title} biography={result.biography} url={result.url} />}
+                    {!!result.topTracks?.length && <section>
+                        <h3 className="font-semibold mb-2">Top tracks</h3>
+                        <GuestTrackList tracks={result.topTracks} label="Artist top tracks" />
+                    </section>}
                     {result.collection && <div>
                         <h3 className="font-semibold mb-2">
                             {result.collection.tracks.length < result.collection.total
                                 ? `First ${result.collection.tracks.length} of ${result.collection.total} tracks` : `${result.collection.total} tracks`}
                         </h3>
-                        <ol aria-label="Collection tracks" className="bg-surface-1 rounded-xl overflow-hidden">
-                            {result.collection.tracks.map((track, index) => <li key={index} className="flex items-center gap-3 p-3 border-b border-surface-border last:border-0">
-                                <span className="w-6 shrink-0 text-center text-text-subtle">{index + 1}</span>
-                                {track ? <><TrackArtwork artwork={track.artwork} />
-                                    <div className="grow min-w-0"><div className="truncate">{track.title}</div>
-                                        <div className="text-sm text-text-secondary truncate">{track.artists?.join(', ')}</div></div>
-                                    <a href={track.url} target="_blank" rel="noreferrer" aria-label={`Open ${track.title} in Spotify`}
-                                        className="text-brand text-sm underline shrink-0">Open in Spotify</a>
-                                </> : <span className="text-text-secondary">Unavailable track</span>}
-                            </li>)}
-                        </ol>
+                        <GuestTrackList tracks={result.collection.tracks} label="Collection tracks" />
                     </div>}
                 </div>
             )}

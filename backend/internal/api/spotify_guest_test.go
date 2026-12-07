@@ -18,10 +18,13 @@ func TestSpotifyGuestCatalogRoutes(t *testing.T) {
 	const id = "11dFghVXANMlKmJXsNCbNl"
 	const albumID = "0tGPJ0bkWOUmH7MEOR77qc"
 	const playlistID = "37i9dQZF1DXcBWIGoYBM5M"
+	const artistID = "6sFIWsNpZYqfjUpaCgueju"
+	const partialArtistID = "4tZwfgrHOc3mvqYlEYSvVi"
 	const artists = `{"items":[{"uri":"spotify:artist:6sFIWsNpZYqfjUpaCgueju","profile":{"name":"Guest artist"}}]}`
 	const album = `{"__typename":"Album","uri":"spotify:album:` + albumID + `","name":"Guest album","type":"ALBUM","artists":` + artists + `,"coverArt":{"sources":[{"url":"https://i.scdn.co/image/cover"}]},"date":{"isoString":"2017-05-26T00:00:00Z"},"tracksV2":{"totalCount":0,"items":[]}}`
 	const track = `{"__typename":"Track","uri":"spotify:track:` + id + `","name":"Guest track","artists":` + artists + `,"duration":{"totalMilliseconds":183000},"albumOfTrack":` + album + `}`
 	const playlist = `{"__typename":"Playlist","uri":"spotify:playlist:` + playlistID + `","name":"Guest playlist","public":true,"content":{"totalCount":30,"items":[{"itemV2":{"data":` + track + `}},{"itemV2":{"data":{"__typename":"NotFound"}}},{"itemV2":{"data":` + track + `}}]}}`
+	const artistAbout = `","profile":{"name":"Guest artist","biography":{"text":"<p>Artist &amp; <a href='https://open.spotify.com'>producer</a>.</p><script>hidden()</script><p>Second paragraph.</p>"}},"stats":{"monthlyListeners":1234}`
 
 	for _, scenario := range []string{"success", "authenticated token rejected", "throttled", "empty", "fallback"} {
 		t.Run(scenario, func(t *testing.T) {
@@ -84,6 +87,15 @@ func TestSpotifyGuestCatalogRoutes(t *testing.T) {
 							t.Fatal("album identity changed")
 						}
 						body = `{"data":{"albumUnion":` + album + `}}`
+					case "queryArtistOverview":
+						switch payload.Variables.URI {
+						case "spotify:artist:" + artistID:
+							body = `{"data":{"artistUnion":{"__typename":"Artist","uri":"spotify:artist:` + artistID + artistAbout + `,"discography":{"topTracks":{"items":[{"track":` + track + `}]}}}}}`
+						case "spotify:artist:" + partialArtistID:
+							body = `{"data":{"artistUnion":{"__typename":"Artist","uri":"spotify:artist:` + partialArtistID + artistAbout + `}}}`
+						default:
+							t.Fatalf("unexpected artist URI: %s", payload.Variables.URI)
+						}
 					case "fetchPlaylist":
 						if payload.Variables.URI != "spotify:playlist:"+playlistID || payload.Variables.Limit != 20 {
 							t.Fatalf("unexpected playlist preview: %+v", payload)
@@ -157,6 +169,16 @@ func TestSpotifyGuestCatalogRoutes(t *testing.T) {
 				t.Fatalf("invalid track details: %s", response.Body)
 			}
 			if scenario == "success" {
+				for _, artist := range []struct {
+					id        string
+					topTracks int
+				}{{artistID, 1}, {partialArtistID, 0}} {
+					response := get("artist/" + artist.id)
+					var about guestSpotifyMetadata
+					if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &about) != nil || about.ID != artist.id || len(about.TopTracks) != artist.topTracks || about.MonthlyListeners == nil || *about.MonthlyListeners != 1234 || about.Biography != "Artist & producer. Second paragraph." {
+						t.Fatalf("unexpected artist overview: %d %s", response.Code, response.Body)
+					}
+				}
 				page := get("search?q=Daft+Punk&type=album,playlist")
 				var collectionHits struct {
 					Albums, Playlists []guestSpotifyMetadata
@@ -209,6 +231,7 @@ func TestSpotifyGuestCatalogLive(t *testing.T) {
 	}
 	for _, tc := range []struct{ path, kind string }{
 		{"search?type=track,album,artist,playlist&q=Daft+Punk", ""},
+		{"artist/4tZwfgrHOc3mvqYlEYSvVi", "artist"},
 		{"album/2noRn2Aes5aoNVsU6iWThc", "album"},
 		{"playlist/37i9dQZF1DXcBWIGoYBM5M", "playlist"},
 	} {
@@ -232,8 +255,20 @@ func TestSpotifyGuestCatalogLive(t *testing.T) {
 				return
 			}
 			var preview guestSpotifyMetadata
-			if json.Unmarshal(res.Body.Bytes(), &preview) != nil || preview.Kind != tc.kind || preview.Collection == nil || len(preview.Collection.Tracks) == 0 || preview.Collection.Total < len(preview.Collection.Tracks) {
+			if json.Unmarshal(res.Body.Bytes(), &preview) != nil || preview.Kind != tc.kind {
+				t.Fatalf("invalid live %s preview", tc.kind)
+			}
+			if tc.kind == "artist" {
+				if preview.Biography == "" || preview.MonthlyListeners == nil || len(preview.TopTracks) == 0 {
+					t.Fatalf("missing live artist bio, listeners, or top tracks: bio=%t listeners=%t top tracks=%d", preview.Biography != "", preview.MonthlyListeners != nil, len(preview.TopTracks))
+				}
+				return
+			}
+			if preview.Collection == nil || len(preview.Collection.Tracks) == 0 || preview.Collection.Total < len(preview.Collection.Tracks) {
 				t.Fatalf("missing live %s preview: %s", tc.kind, res.Body)
+			}
+			if tc.kind == "album" && (preview.Label == "" || preview.Collection.Tracks[0] == nil || preview.Collection.Tracks[0].TrackNumber != 1 || preview.Collection.Tracks[0].DiscNumber != 1) {
+				t.Fatal("missing live album label or disc/track numbering")
 			}
 		})
 	}

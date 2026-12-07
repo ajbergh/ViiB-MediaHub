@@ -8,6 +8,8 @@ export interface SpotifyArtistSummary {
 export interface SpotifyArtistProfile extends SpotifyArtistSummary {
     images: Array<{ url: string }>;
     followers: { total: number } | null;
+    biography?: string;
+    monthly_listeners?: number;
 }
 export interface SpotifyArtistTrack {
     id: string;

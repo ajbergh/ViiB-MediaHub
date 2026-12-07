@@ -201,11 +201,16 @@ it('shares catalog filters and card sizing with guests and explains account feat
     const playlist = { kind: 'playlist', id: '37i9dQZF1DXcBWIGoYBM5M', title: 'Guest mix', owner: 'Spotify',
         url: 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M' };
     const track = { kind: 'track', id: '11dFghVXANMlKmJXsNCbNl', title: 'Guest track', url: 'https://open.spotify.com/track/11dFghVXANMlKmJXsNCbNl' };
+    const artist = { kind: 'artist', id: '4tZwfgrHOc3mvqYlEYSvVi', title: 'Daft Punk', url: 'https://open.spotify.com/artist/4tZwfgrHOc3mvqYlEYSvVi' };
     mocks.status.mockResolvedValue({ connected: false, authRequired: false });
     const fetchCatalog = vi.fn(async (url: string) => {
         if (url.includes('offset=10')) return Response.json({ albums: [{ ...album, id: '0tGPJ0bkWOUmH7MEOR77qc', title: 'More albums' }] });
         if (url.includes('/playlist/')) return Response.json({ ...playlist, collection: { tracks: [track, null, track], total: 40 } });
-        return Response.json({ tracks: [track], albums: [album], artists: [], playlists: [playlist], next: { albums: 10 } });
+        if (url.includes('/artist/')) return Response.json({ ...artist, biography: 'A public bio from Spotify.', monthlyListeners: 1234, topTracks: [track] });
+        if (url.includes('/album/')) return Response.json({ ...album, label: 'Guest Records', collection: {
+            tracks: [{ ...track, discNumber: 1, trackNumber: 2 }, { ...track, discNumber: 2, trackNumber: 1, explicit: true, durationMs: 120000 }], total: 2,
+        } });
+        return Response.json({ tracks: [track], albums: [album], artists: [artist], playlists: [playlist], next: { albums: 10 } });
     });
     vi.stubGlobal('fetch', fetchCatalog);
     await mount();
@@ -223,6 +228,18 @@ it('shares catalog filters and card sizing with guests and explains account feat
     await tab('Load more');
     expect(host.textContent).toContain('More albums');
     expect(fetchCatalog).toHaveBeenLastCalledWith('/api/spotify/guest/search?q=Daft+Punk&type=album&offset=10', { signal: expect.any(AbortSignal) });
+    await act(async () => host.querySelector<HTMLButtonElement>(`#spotify-guest-hit-${album.id}`)!.click());
+    expect(host.textContent).toContain('Guest Records');
+    expect(host.textContent).toContain('Disc 2');
+    expect(host.querySelector('ol[aria-label="Collection tracks"]')?.textContent).toContain('Explicit2:00');
+    await tab('Back to results');
+    await tab('Artists (1)');
+    await act(async () => host.querySelector<HTMLButtonElement>(`#spotify-guest-hit-${artist.id}`)!.click());
+    expect(host.querySelector('details summary')?.textContent).toBe('About Daft Punk');
+    expect(host.textContent).toContain('A public bio from Spotify.');
+    expect(host.textContent).toContain('1,234 monthly listeners');
+    expect(host.querySelector('ol[aria-label="Artist top tracks"]')?.textContent).toContain('Guest track');
+    await tab('Back to results');
     await tab('Playlists (1)');
     await act(async () => host.querySelector<HTMLButtonElement>(`#spotify-guest-hit-${playlist.id}`)!.click());
     expect(host.textContent).toContain('First 3 of 40 tracks');
