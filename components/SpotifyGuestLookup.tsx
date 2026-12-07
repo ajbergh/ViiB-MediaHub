@@ -3,32 +3,12 @@ import { ArrowLeft, Music, Search } from 'lucide-react';
 import { parseSpotifyLink } from '../lib/spotifyLinks';
 import { useStore } from '../store';
 import { formatTime } from '../utils';
+import type { GuestSpotifyMetadata as GuestMetadata } from '../services/spotifyGuest';
 import { SpotifyArtistAbout } from './SpotifyArtistAbout';
 import { SpotifyCatalogCover, SpotifyCatalogGrid, spotifyCatalogCardClass, SpotifySearchCategories, spotifySearchCategories, type SpotifySearchCategory } from './SpotifySearchResults';
 import { Button } from './ui/Button';
 import { CardSizeSlider } from './ui/CardSizeSlider';
 import { TextInput } from './ui/TextInput';
-
-type GuestMetadata = {
-    kind: string;
-    id: string;
-    url: string;
-    title: string;
-    artwork?: string;
-    artists?: string[];
-    album?: string;
-    durationMs?: number;
-    releaseDate?: string;
-    owner?: string;
-    biography?: string;
-    monthlyListeners?: number;
-    topTracks?: GuestMetadata[];
-    label?: string;
-    discNumber?: number;
-    trackNumber?: number;
-    explicit?: boolean;
-    collection?: { tracks: (GuestMetadata | null)[]; total: number };
-};
 
 type GuestSearchResults = Partial<Record<SpotifySearchCategory, GuestMetadata[]>> & {
     next?: Partial<Record<SpotifySearchCategory, number>>;

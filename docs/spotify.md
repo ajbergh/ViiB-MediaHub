@@ -12,6 +12,8 @@ With Spotify disconnected, open **Spotify** and search for tracks, albums, artis
 
 Artist results can show Spotify's About text, monthly listeners, and top tracks when supplied. Album previews can show the label, disc and track numbers, durations, and explicit markers. The connected Web Player artist page also shows About and monthly listeners when supplied.
 
+**Your Library → Artists** shows Spotify bios, monthly listeners, and top tracks for artists with an existing Spotify link. Linked library albums show the Spotify label and explicit markers on tracks with matching Spotify IDs. This works while Spotify is disconnected.
+
 You can paste an `open.spotify.com` link or Spotify URI for a track, album, artist, or playlist. ViiB uses Spotify oEmbed as a fallback when richer details are unavailable. The live check on December 6, 2026 returned titles and artwork for all four sample types. Playlist links are outside Spotify's documented oEmbed entity list. [Spotify oEmbed reference](https://developer.spotify.com/documentation/embeds/reference/oembed)
 
 Guest search and details use an isolated anonymous session with MediaHub's Go catalog adapters. SpotAPI-GO's `PublicClient` served as the reference. Spotify's unofficial Web Player endpoints can change. From `backend`, set `VIIB_TEST_SPOTIFY_GUEST_LIVE=1` and run `go test ./internal/api -run '^TestSpotifyGuestCatalogLive$' -count=1` to check all four search categories, track details, and public album and playlist previews without account credentials. [SpotAPI-GO quickstart](https://github.com/ajbergh/SpotAPI-GO/blob/main/docs/go-quickstart.md)

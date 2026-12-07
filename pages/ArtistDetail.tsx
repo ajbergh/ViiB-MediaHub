@@ -10,10 +10,12 @@ import React, { useMemo, useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { useStore, useAlbums } from '../store';
 import { Play, ArrowLeft, User, MoreHorizontal, ExternalLink, Shuffle, Disc } from 'lucide-react';
-import { generateGradient, coverBackground, shuffleArray } from '../utils';
+import { formatTime, generateGradient, coverBackground, shuffleArray } from '../utils';
 import { ContextMenuType } from '../types';
 import { isPlexSourcePath, resolveAlbumArtwork } from '../lib/artwork';
 import { splitArtistNames } from '../lib/artistNames';
+import { SpotifyArtistAbout } from '../components/SpotifyArtistAbout';
+import { useSpotifyLibraryDetails } from '../hooks/useSpotifyLibraryDetails';
 
 export const ArtistDetail: React.FC = () => {
     const { artistName } = useParams<{ artistName: string }>();
@@ -71,6 +73,8 @@ export const ArtistDetail: React.FC = () => {
     }, [decodedArtistName, fetchArtistMetadata]);
 
     const metadata = artistMetadata[decodedArtistName];
+    const spotify = useSpotifyLibraryDetails('artist', artistSongs.length > 0 ? metadata : undefined);
+    const spotifyArtist = spotify?.data;
     const artistHasPlex = useMemo(() => artistSongs.some(song => isPlexSourcePath(song.path)), [artistSongs]);
     // Plex artist portraits are synced separately from album artwork. If PMS
     // does not provide one, keep the neutral fallback rather than using an
@@ -169,6 +173,9 @@ export const ArtistDetail: React.FC = () => {
                         <span className="w-1 h-1 bg-white rounded-full mx-1"></span>
                         <span className="text-text-subtle">{durationHours > 0 ? `${durationHours} hr ${durationMin} min` : `${durationMin} min`}</span>
                     </div>
+                    {spotifyArtist?.monthlyListeners !== undefined && (
+                        <p className="text-sm text-text-secondary">{spotifyArtist.monthlyListeners.toLocaleString()} monthly listeners on Spotify</p>
+                    )}
                 </div>
             </div>
 
@@ -211,6 +218,25 @@ export const ArtistDetail: React.FC = () => {
                     </a>
                 )}
             </div>
+
+            {spotifyArtist?.biography && <div className="relative z-10 px-4 sm:px-8 pb-4">
+                <SpotifyArtistAbout key={spotifyArtist.id} name={spotifyArtist.title} biography={spotifyArtist.biography} url={spotifyArtist.url} initiallyOpen />
+            </div>}
+            {!!spotifyArtist?.topTracks?.length && <div className="relative z-10 px-4 sm:px-8 pb-4">
+                <details className="rounded-xl bg-surface-1 p-4 sm:p-6">
+                    <summary className="cursor-pointer font-semibold">Top tracks on Spotify</summary>
+                    <ol className="mt-2 divide-y divide-surface-border">
+                        {spotifyArtist.topTracks.map((track, index) => (
+                            <li key={track.id} className="flex items-center gap-3 py-2">
+                                <span className="w-6 text-center text-text-subtle">{index + 1}</span>
+                                <a href={track.url} target="_blank" rel="noreferrer" className="grow min-w-0 truncate text-brand hover:underline">{track.title}</a>
+                                {!!track.durationMs && <span className="text-text-secondary">{formatTime(track.durationMs / 1000)}</span>}
+                            </li>
+                        ))}
+                    </ol>
+                </details>
+            </div>}
+            {spotify?.unavailable && <p className="relative z-10 px-4 sm:px-8 pb-4 text-sm text-text-secondary">Spotify artist details are temporarily unavailable.</p>}
 
             <div className="px-8 pt-4 pb-6 relative z-10">
                 <h2 className="text-xl font-bold text-text-main flex items-center gap-2">

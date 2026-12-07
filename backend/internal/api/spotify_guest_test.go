@@ -232,6 +232,7 @@ func TestSpotifyGuestCatalogLive(t *testing.T) {
 	for _, tc := range []struct{ path, kind string }{
 		{"search?type=track,album,artist,playlist&q=Daft+Punk", ""},
 		{"artist/4tZwfgrHOc3mvqYlEYSvVi", "artist"},
+		{"artist/13ubrt8QOOCPljQ2FL1Kca", "artist"},
 		{"album/2noRn2Aes5aoNVsU6iWThc", "album"},
 		{"playlist/37i9dQZF1DXcBWIGoYBM5M", "playlist"},
 	} {
