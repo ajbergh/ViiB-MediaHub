@@ -14,6 +14,7 @@ import { formatTime, generateGradient, coverBackground, shuffleArray } from '../
 import { ContextMenuType } from '../types';
 import { isPlexSourcePath, resolveAlbumArtwork } from '../lib/artwork';
 import { splitArtistNames } from '../lib/artistNames';
+import { spotifyTrackToSong } from '../lib/spotifyHelpers';
 import { SpotifyArtistAbout } from '../components/SpotifyArtistAbout';
 import { SpotifyExternalLink } from '../components/SpotifyExternalLink';
 import { useSpotifyLibraryDetails } from '../hooks/useSpotifyLibraryDetails';
@@ -24,6 +25,9 @@ export const ArtistDetail: React.FC = () => {
     const songs = useStore((state) => state.songs);
     const playSong = useStore((state) => state.playSong);
     const openContextMenu = useStore((state) => state.openContextMenu);
+    const spotifyConnected = useStore((state) => state.spotifyConnected);
+    const spotifyAccountProduct = useStore((state) => state.spotifyAccountProduct);
+    const streamingEnabled = useStore((state) => state.streamingEnabled);
     const fetchArtistMetadata = useStore((state) => state.fetchArtistMetadata);
     const artistMetadata = useStore((state) => state.artistMetadata);
     const albumMetadata = useStore((state) => state.albumMetadata);
@@ -121,6 +125,22 @@ export const ArtistDetail: React.FC = () => {
             const shuffled = shuffleArray(artistSongs);
             playSong(shuffled[0], shuffled);
         }
+    };
+
+    const canStreamSpotify = spotifyConnected && spotifyAccountProduct === 'premium' && streamingEnabled;
+
+    const handlePlaySpotifyTrack = (track: { id: string; title: string; artists?: string[]; album?: string; durationMs?: number; artwork?: string }, e: React.MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!canStreamSpotify) return;
+        const song = spotifyTrackToSong({
+            id: track.id,
+            name: track.title,
+            artists: track.artists?.map(a => ({ name: a })),
+            album: track.album ? { name: track.album, images: track.artwork ? [{ url: track.artwork }] : [] } : undefined,
+            duration_ms: track.durationMs || 0,
+        });
+        playSong(song);
     };
 
     return (
@@ -228,7 +248,16 @@ export const ArtistDetail: React.FC = () => {
                         {spotifyArtist.topTracks.map((track, index) => (
                             <li key={track.id} className="flex items-center gap-3 py-2">
                                 <span className="w-6 text-center text-text-subtle">{index + 1}</span>
-                                <SpotifyExternalLink href={track.url} className="grow min-w-0 truncate text-brand hover:underline">{track.title}</SpotifyExternalLink>
+                                {canStreamSpotify ? (
+                                    <span
+                                        onClick={(e) => handlePlaySpotifyTrack(track, e)}
+                                        className="grow min-w-0 truncate text-brand hover:underline cursor-pointer"
+                                    >
+                                        {track.title}
+                                    </span>
+                                ) : (
+                                    <SpotifyExternalLink href={track.url} className="grow min-w-0 truncate text-brand hover:underline">{track.title}</SpotifyExternalLink>
+                                )}
                                 {!!track.durationMs && <span className="text-text-secondary">{formatTime(track.durationMs / 1000)}</span>}
                             </li>
                         ))}
