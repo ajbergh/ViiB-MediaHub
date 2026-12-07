@@ -14,7 +14,7 @@ import (
 
 const guestCrateTrackLimit = 1000
 
-var errGuestPlaylistChanged = errors.New("Spotify playlist changed while loading")
+var errGuestPlaylistChanged = errors.New("spotify playlist changed while loading")
 
 func (g *guestSpotifyCatalog) cratePlaylist(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
