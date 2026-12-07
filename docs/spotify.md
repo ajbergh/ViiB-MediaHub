@@ -6,11 +6,13 @@
 
 The Spotify page connects ViiB to your Spotify account for browsing, streaming, and downloads. Spotify browsing is separate from the local/Plex catalog; downloaded media becomes part of that catalog after scanning.
 
-## Public link lookup (experiment)
+## Guest search and public links (experiment)
 
-With Spotify disconnected, open **Spotify**, paste an `open.spotify.com` link or a Spotify URI for a track, album, artist, or playlist, and select **Look up**. ViiB shows the title, artwork when available, and a link to open the item in Spotify. This uses Spotify's oEmbed endpoint without a Spotify account or developer credentials. The live check on December 6, 2026 returned titles and artwork for all four sample types. Playlist lookup worked in that check and is outside Spotify's documented oEmbed entity list. [Spotify oEmbed reference](https://developer.spotify.com/documentation/embeds/reference/oembed)
+With Spotify disconnected, open **Spotify**, enter a track name, and select **Search**. Select a result to see its artists, album, release date, duration, artwork, and Spotify link when available. **Play local copy** appears when the local library has a playable recording with the same Spotify track ID.
 
-SpotAPI-GO's anonymous `PublicClient` is a reference for expanding guest access to keyword search and richer metadata. A live CLI search for Daft Punk and a track lookup returned track IDs, artists, albums, and artwork through Spotify's unofficial Web Player endpoints. Start by qualifying those two operations with MediaHub's existing Go catalog adapters and an isolated anonymous session. Qualify playlist pagination and unavailable items before exposing collection browsing. The experiment uses MediaHub's own code and keeps oEmbed available as a sparse fallback. [SpotAPI-GO quickstart](https://github.com/ajbergh/SpotAPI-GO/blob/main/docs/go-quickstart.md) · [SpotAPI-GO license](https://github.com/ajbergh/SpotAPI-GO/blob/main/LICENSE)
+You can also paste an `open.spotify.com` link or Spotify URI for a track, album, artist, or playlist. ViiB uses Spotify oEmbed for album, artist, and playlist titles and artwork, and as a fallback for track links when richer metadata is unavailable. The live check on December 6, 2026 returned titles and artwork for all four sample types. Playlist links are outside Spotify's documented oEmbed entity list. [Spotify oEmbed reference](https://developer.spotify.com/documentation/embeds/reference/oembed)
+
+Guest track search and details use an isolated anonymous session with MediaHub's Go catalog adapters. SpotAPI-GO's `PublicClient` served as the reference. Spotify's unofficial Web Player endpoints can change. From `backend`, set `VIIB_TEST_SPOTIFY_GUEST_LIVE=1` and run `go test ./internal/api -run '^TestSpotifyGuestCatalogLive$' -count=1` to check live search and details without account credentials. [SpotAPI-GO quickstart](https://github.com/ajbergh/SpotAPI-GO/blob/main/docs/go-quickstart.md)
 
 ## Connect your Spotify account
 

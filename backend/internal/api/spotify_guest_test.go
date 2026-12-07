@@ -2,14 +2,179 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 )
+
+func TestSpotifyGuestCatalogRoutes(t *testing.T) {
+	const id = "11dFghVXANMlKmJXsNCbNl"
+	const albumID = "0tGPJ0bkWOUmH7MEOR77qc"
+	const artists = `{"items":[{"uri":"spotify:artist:6sFIWsNpZYqfjUpaCgueju","profile":{"name":"Guest artist"}}]}`
+	const album = `{"__typename":"Album","uri":"spotify:album:` + albumID + `","name":"Guest album","type":"ALBUM","artists":` + artists + `,"coverArt":{"sources":[{"url":"https://i.scdn.co/image/cover"}]},"date":{"isoString":"2017-05-26T00:00:00Z"},"tracksV2":{"totalCount":0,"items":[]}}`
+	const track = `{"__typename":"Track","uri":"spotify:track:` + id + `","name":"Guest track","artists":` + artists + `,"duration":{"totalMilliseconds":183000},"albumOfTrack":` + album + `}`
+
+	for _, scenario := range []string{"success", "authenticated token rejected", "throttled", "empty", "fallback"} {
+		t.Run(scenario, func(t *testing.T) {
+			calls := map[string]int{}
+			client := &http.Client{Transport: sessionTransport(func(r *http.Request) (*http.Response, error) {
+				if r.Header.Get("Cookie") != "" {
+					t.Fatal("guest route forwarded a cookie")
+				}
+				var body string
+				status := http.StatusOK
+				headers := make(http.Header)
+				switch r.URL.Host + r.URL.Path {
+				case "open.spotify.com/api/server-time":
+					body = fmt.Sprintf(`{"serverTime":%d}`, time.Now().Unix())
+				case "open.spotify.com/api/token":
+					calls["token"]++
+					body = fmt.Sprintf(`{"isAnonymous":%t,"accessToken":"guest-token","clientId":"public-client","accessTokenExpirationTimestampMs":%d}`, scenario != "authenticated token rejected", time.Now().Add(time.Hour).UnixMilli())
+				case "clienttoken.spotify.com/v1/clienttoken":
+					calls["client token"]++
+					body = `{"granted_token":{"token":"client-token","expires_after_seconds":600}}`
+				case "api-partner.spotify.com/pathfinder/v2/query":
+					if r.Header.Get("Authorization") != "Bearer guest-token" || r.Header.Get("Client-Token") != "client-token" {
+						t.Fatal("request did not use isolated guest tokens")
+					}
+					var payload struct {
+						Operation string `json:"operationName"`
+						Variables struct {
+							URI        string
+							SearchTerm string
+							Limit      int
+						}
+					}
+					if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+						t.Fatal(err)
+					}
+					calls[payload.Operation]++
+					switch payload.Operation {
+					case "searchDesktop":
+						if payload.Variables.SearchTerm != "Daft Punk" || payload.Variables.Limit != 10 {
+							t.Fatalf("unexpected search: %+v", payload)
+						}
+						body = `{"data":{"searchV2":{"tracksV2":{"totalCount":2,"items":[{"item":{"data":` + track + `}},{"item":{"data":{"__typename":"NotFound"}}}]}}}}`
+						if scenario == "empty" {
+							body = `{"data":{"searchV2":{"tracksV2":{"totalCount":0,"items":[]}}}}`
+						}
+						if scenario == "throttled" {
+							status = http.StatusTooManyRequests
+							headers.Set("Retry-After", "30")
+						}
+					case "getTrack":
+						if payload.Variables.URI != "spotify:track:"+id {
+							t.Fatal("track identity changed")
+						}
+						body = `{"data":{"trackUnion":` + track + `}}`
+						if scenario == "fallback" {
+							status = http.StatusServiceUnavailable
+						}
+					case "getAlbum":
+						if payload.Variables.URI != "spotify:album:"+albumID {
+							t.Fatal("album identity changed")
+						}
+						body = `{"data":{"albumUnion":` + album + `}}`
+					default:
+						t.Fatalf("unexpected operation: %s", payload.Operation)
+					}
+				case "open.spotify.com/oembed":
+					calls["oembed"]++
+					body = `{"title":"Embed track","html":"<iframe>"}`
+				default:
+					t.Fatalf("unexpected upstream: %s%s", r.URL.Host, r.URL.Path)
+				}
+				if r.URL.Host != "api-partner.spotify.com" && r.Header.Get("Authorization") != "" {
+					t.Fatal("authorization escaped the catalog request")
+				}
+				return &http.Response{StatusCode: status, Header: headers, Body: io.NopCloser(strings.NewReader(body))}, nil
+			})}
+			guest := newGuestSpotifyCatalog(client)
+			t.Cleanup(guest.catalog.Close)
+			router := chi.NewRouter()
+			guest.register(router)
+			get := func(path string) *httptest.ResponseRecorder {
+				res := httptest.NewRecorder()
+				req := httptest.NewRequest(http.MethodGet, "/spotify/guest/"+path, nil)
+				req.Header.Set("Cookie", "sp_dc=private-fixture")
+				req.Header.Set("Authorization", "Bearer account-fixture")
+				router.ServeHTTP(res, req)
+				return res
+			}
+			if invalid := get("search?q=+"); invalid.Code != 400 || len(calls) != 0 {
+				t.Fatalf("invalid query reached Spotify: %d %v", invalid.Code, calls)
+			}
+			search := get("search?q=+Daft+Punk+")
+			switch scenario {
+			case "authenticated token rejected":
+				if search.Code != 502 || calls["token"] != 1 || calls["client token"] != 0 || calls["searchDesktop"] != 0 {
+					t.Fatalf("account identity accepted: %d %v", search.Code, calls)
+				}
+				return
+			case "throttled":
+				repeat := get("search?q=Daft+Punk")
+				if search.Code != 429 || repeat.Code != 429 || search.Header().Get("Retry-After") != "30" || calls["searchDesktop"] != 1 {
+					t.Fatalf("guest cooldown failed: %d, %d, %v", search.Code, repeat.Code, calls)
+				}
+				return
+			case "empty":
+				if search.Code != 200 || strings.TrimSpace(search.Body.String()) != `{"tracks":[]}` {
+					t.Fatalf("empty search: %d %s", search.Code, search.Body)
+				}
+				return
+			}
+			var results struct{ Tracks []guestSpotifyMetadata }
+			if search.Code != 200 || json.Unmarshal(search.Body.Bytes(), &results) != nil || len(results.Tracks) != 1 || results.Tracks[0].ID != id {
+				t.Fatalf("unexpected search results: %d %s", search.Code, search.Body)
+			}
+			response := get("track/" + id)
+			var detail guestSpotifyMetadata
+			if response.Code != 200 || json.Unmarshal(response.Body.Bytes(), &detail) != nil || detail.ID != id || calls["token"] != 1 || calls["client token"] != 1 {
+				t.Fatalf("unexpected track details: %d %s %v", response.Code, response.Body, calls)
+			}
+			if scenario == "fallback" {
+				if detail.Title != "Embed track" || detail.Album != "" || calls["oembed"] != 1 || strings.Contains(response.Body.String(), "iframe") {
+					t.Fatalf("invalid fallback: %s", response.Body)
+				}
+			} else if detail.Title != "Guest track" || detail.Album != "Guest album" || detail.DurationMS != 183000 || detail.ReleaseDate != "2017-05-26" || len(detail.Artists) != 1 || calls["oembed"] != 0 {
+				t.Fatalf("invalid track details: %s", response.Body)
+			}
+		})
+	}
+}
+
+func TestSpotifyGuestCatalogLive(t *testing.T) {
+	if os.Getenv("VIIB_TEST_SPOTIFY_GUEST_LIVE") != "1" {
+		t.Skip("set VIIB_TEST_SPOTIFY_GUEST_LIVE=1 to check the live Spotify API")
+	}
+	guest := newGuestSpotifyCatalog(spotifyGuestClient)
+	t.Cleanup(guest.catalog.Close)
+	router := chi.NewRouter()
+	guest.register(router)
+	search := httptest.NewRecorder()
+	router.ServeHTTP(search, httptest.NewRequest(http.MethodGet, "/spotify/guest/search?q=Daft+Punk", nil))
+	var results struct{ Tracks []guestSpotifyMetadata }
+	if search.Code != http.StatusOK || json.Unmarshal(search.Body.Bytes(), &results) != nil || len(results.Tracks) == 0 {
+		t.Fatalf("live guest search returned %d: %s", search.Code, search.Body)
+	}
+	hit := results.Tracks[0]
+	if !spotifyGuestID.MatchString(hit.ID) || hit.Title == "" || len(hit.Artists) == 0 || hit.DurationMS <= 0 {
+		t.Fatalf("live guest search returned incomplete metadata: %+v", hit)
+	}
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/spotify/guest/track/"+hit.ID, nil))
+	var detail guestSpotifyMetadata
+	if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &detail) != nil || detail.ID != hit.ID || len(detail.Artists) == 0 || detail.Album == "" || detail.DurationMS <= 0 || detail.ReleaseDate == "" {
+		t.Fatalf("live guest detail returned %d without rich track metadata: %s", response.Code, response.Body)
+	}
+}
 
 func TestSpotifyGuestMetadata(t *testing.T) {
 	const id = "11dFghVXANMlKmJXsNCbNl"

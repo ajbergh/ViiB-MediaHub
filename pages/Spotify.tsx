@@ -819,7 +819,7 @@ export const Spotify: React.FC = () => {
 
     if (!spotifyConnected) {
         return (
-            <div className="h-full flex flex-col items-center justify-center p-4 md:p-8 text-center">
+            <div className="min-h-full flex flex-col items-center justify-center p-4 md:p-8 text-center">
                 <div className="w-24 h-24 bg-brand rounded-full flex items-center justify-center mb-6 shadow-lg shadow-brand/20">
                     <SpotifyIcon size={48} className="text-surface-0" />
                 </div>

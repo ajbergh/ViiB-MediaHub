@@ -148,11 +148,48 @@ it('looks up public metadata with Spotify disconnected', async () => {
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, `${url}?si=shared`);
         input.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    await tab('Look up');
+    await tab('Search');
 
     expect(fetchMetadata).toHaveBeenCalledExactlyOnceWith(`/api/spotify/guest/track/${id}`, { signal: expect.any(AbortSignal) });
     expect(host.textContent).toContain('Guest Track');
     expect(host.querySelector(`a[href="${url}"]`)?.textContent).toBe('Open in Spotify');
+    expect(mocks.search).not.toHaveBeenCalled();
+    expect(useStore.getState().spotifyConnected).toBe(false);
+});
+
+it('searches as a guest, opens rich details, and plays an exact local recording', async () => {
+    const id = '11dFghVXANMlKmJXsNCbNl';
+    const track = { id, kind: 'track', title: 'Guest Track', artists: ['Guest Artist'], album: 'Guest Album',
+        durationMs: 183000, releaseDate: '2017-05-26', url: `https://open.spotify.com/track/${id}` };
+    const unmatched = { ...track, id: '7MXVkk9YMctZqd1Srtv4MB', title: 'Unmatched Track' };
+    const local = { id: 'local-track', spotifyId: id, source: 'local' as const, title: track.title,
+        artist: 'Guest Artist', album: 'Guest Album', duration: 183, addedAt: 0, url: '/api/audio/local-track' };
+    const playSong = vi.fn();
+    useStore.setState({ songs: [local, { ...local, id: 'remote', spotifyId: unmatched.id, isStreaming: true }], playSong });
+    mocks.status.mockResolvedValue({ connected: false, authRequired: false });
+    const fetchCatalog = vi.fn(async (url: string) => Response.json(url.includes('/search?')
+        ? { tracks: [track, unmatched] } : url.endsWith(id) ? track : unmatched));
+    vi.stubGlobal('fetch', fetchCatalog);
+    await mount();
+    const input = host.querySelector<HTMLInputElement>('#spotify-guest-link')!;
+    await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'Daft Punk');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await tab('Search');
+    const trackButtons = host.querySelectorAll<HTMLButtonElement>('ul[aria-label="Spotify track results"] button');
+    expect(trackButtons).toHaveLength(2);
+    await act(async () => trackButtons[0].click());
+    expect(host.textContent).toContain('Guest Album · 2017-05-26 · 3:03');
+    await tab('Play local copy');
+    expect(playSong).toHaveBeenCalledExactlyOnceWith(local);
+    await act(async () => trackButtons[1].click());
+    expect(host.textContent).not.toContain('Play local copy');
+    expect(fetchCatalog.mock.calls.map(([url]) => url)).toEqual([
+        '/api/spotify/guest/search?q=Daft+Punk',
+        `/api/spotify/guest/track/${id}`,
+        `/api/spotify/guest/track/${unmatched.id}`,
+    ]);
     expect(mocks.search).not.toHaveBeenCalled();
     expect(useStore.getState().spotifyConnected).toBe(false);
 });
