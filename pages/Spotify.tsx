@@ -16,6 +16,7 @@ import {fetchSpotifyAlbum} from '../services/spotifyAlbum';
 import { nextSpotifySearchOffset } from '../lib/spotifySearchPaging';
 import { SpotifySessionConnect } from '../components/SpotifySessionConnect';
 import { SpotifyGuestLookup } from '../components/SpotifyGuestLookup';
+import { SpotifyCatalogCover, SpotifyCatalogGrid, spotifyCatalogCardClass, SpotifySearchCategories, type SpotifySearchCategory } from '../components/SpotifySearchResults';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { SpotifyArtistLinks } from '../components/SpotifyArtistLinks';
 import { Link, useNavigate } from 'react-router';
@@ -101,7 +102,7 @@ export const Spotify: React.FC = () => {
     );
     
     // Search result category filter (Tracks, Albums, Artists, Playlists)
-    const [searchResultTab, setSearchResultTab] = useState<'tracks' | 'albums' | 'artists' | 'playlists'>('tracks');
+    const [searchResultTab, setSearchResultTab] = useState<SpotifySearchCategory>('tracks');
     
     // Wrapper to persist tab changes
     const setActiveTab = (tab: SpotifyTab) => {
@@ -819,13 +820,15 @@ export const Spotify: React.FC = () => {
 
     if (!spotifyConnected) {
         return (
-            <div className="min-h-full flex flex-col items-center justify-center p-4 md:p-8 text-center">
-                <div className="w-24 h-24 bg-brand rounded-full flex items-center justify-center mb-6 shadow-lg shadow-brand/20">
-                    <SpotifyIcon size={48} className="text-surface-0" />
+            <div className="p-4 md:p-8 h-full overflow-y-auto">
+                <h1 className="text-display flex items-center gap-3 mb-6">
+                    <SpotifyIcon className="text-brand" size={32} /> Spotify
+                </h1>
+                <div className="bg-gradient-to-br from-brand/20 to-surface-1 p-4 sm:p-6 rounded-2xl border border-brand/30 mb-6">
+                    <h2 className="text-section font-semibold mb-2">Your Spotify account</h2>
+                    <SpotifySessionConnect guest />
                 </div>
-                <h1 className="text-display mb-4">Spotify</h1>
-                <SpotifyGuestLookup />
-                <SpotifySessionConnect />
+                <SpotifyGuestLookup cardColumns={cardCols} onCardColumnsChange={handleCardColsChange} />
             </div>
         );
     }
@@ -960,35 +963,13 @@ export const Spotify: React.FC = () => {
                     )}
                     {/* Search Result Category Tabs */}
                     {spotifyResults && (
-                        <div className="flex gap-2 mb-6 flex-wrap">
-                            <Button
-                                onClick={() => setSearchResultTab('tracks')}
-                                variant={searchResultTab === 'tracks' ? 'primary' : 'secondary'}
-                                className="rounded-full px-4 py-2 text-sm font-medium"
-                            >
-                                Tracks {spotifyResults.tracks?.items?.length > 0 && `(${spotifyResults.tracks.items.length})`}
-                            </Button>
-                            <Button
-                                onClick={() => setSearchResultTab('albums')}
-                                variant={searchResultTab === 'albums' ? 'primary' : 'secondary'}
-                                className="rounded-full px-4 py-2 text-sm font-medium"
-                            >
-                                Albums {spotifyResults.albums?.items?.length > 0 && `(${spotifyResults.albums.items.length})`}
-                            </Button>
-                            <Button
-                                onClick={() => setSearchResultTab('artists')}
-                                variant={searchResultTab === 'artists' ? 'primary' : 'secondary'}
-                                className="rounded-full px-4 py-2 text-sm font-medium"
-                            >
-                                Artists {spotifyResults.artists?.items?.length > 0 && `(${spotifyResults.artists.items.length})`}
-                            </Button>
-                            <Button
-                                onClick={() => setSearchResultTab('playlists')}
-                                variant={searchResultTab === 'playlists' ? 'primary' : 'secondary'}
-                                className="rounded-full px-4 py-2 text-sm font-medium"
-                            >
-                                Playlists {spotifyResults.playlists?.items?.length > 0 && `(${spotifyResults.playlists.items.length})`}
-                            </Button>
+                        <div className="mb-6">
+                            <SpotifySearchCategories active={searchResultTab} onChange={setSearchResultTab} counts={{
+                                tracks: spotifyResults.tracks?.items?.length,
+                                albums: spotifyResults.albums?.items?.length,
+                                artists: spotifyResults.artists?.items?.length,
+                                playlists: spotifyResults.playlists?.items?.length,
+                            }} />
                         </div>
                     )}
 
@@ -998,11 +979,11 @@ export const Spotify: React.FC = () => {
                             {/* Albums - only show when albums tab selected */}
                             {searchResultTab === 'albums' && spotifyResults.albums?.items && Array.isArray(spotifyResults.albums.items) && spotifyResults.albums.items.length > 0 && (
                                 <section>
-                                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-[repeat(var(--card-cols,5),minmax(0,1fr))] gap-4" style={{ '--card-cols': cardCols } as React.CSSProperties}>
+                                    <SpotifyCatalogGrid columns={cardCols}>
                                         {spotifyResults.albums.items.filter((a: any) => a).map((album: any) => (
                                             <div
                                                 key={album.id}
-                                                className="bg-surface-1 hover:bg-surface-2 p-4 rounded-lg transition-colors group relative cursor-pointer"
+                                                className={spotifyCatalogCardClass}
                                                 onClick={() => navigate(`/spotify/album/${album.id}`)}
                                                 role="link"
                                                 tabIndex={0}
@@ -1014,14 +995,7 @@ export const Spotify: React.FC = () => {
                                                     }
                                                 }}
                                             >
-                                                    <div className="aspect-square mb-4 relative shadow-lg rounded-md overflow-hidden">
-                                                        {album.images?.[0]?.url ? (
-                                                            <img src={album.images[0].url} alt={album.name} className="w-full h-full object-cover" />
-                                                        ) : (
-                                                            <div className="w-full h-full bg-surface-3 flex items-center justify-center">
-                                                                <Music size={40} className="text-text-subtle" />
-                                                            </div>
-                                                        )}
+                                                    <SpotifyCatalogCover artwork={album.images?.[0]?.url} alt={album.name}>
                                                         <div className="absolute right-2 bottom-2 flex gap-1 translate-y-0 md:translate-y-4 opacity-100 md:opacity-0 md:group-hover:translate-y-0 md:group-hover:opacity-100 md:group-focus-within:translate-y-0 md:group-focus-within:opacity-100 transition-all duration-200">
                                                             <button 
                                                                 onClick={(e) => { e.stopPropagation(); handleShuffleAlbum(album); }}
@@ -1050,7 +1024,7 @@ export const Spotify: React.FC = () => {
                                                                 <Play size={20} fill="currentColor" />
                                                             </button>
                                                         </div>
-                                                    </div>
+                                                    </SpotifyCatalogCover>
                                                     <h3 className="font-bold truncate text-text-main">{album.name}</h3>
                                                     <p className="text-sm text-text-secondary truncate"><SpotifyArtistLinks artists={album.artists || []} /></p>
                                                     <p className="text-xs text-text-subtle mt-1">{album.release_date?.split('-')[0]} • Album</p>
@@ -1069,7 +1043,7 @@ export const Spotify: React.FC = () => {
                                                 </button>
                                             </div>
                                         ))}
-                                    </div>
+                                    </SpotifyCatalogGrid>
                                 </section>
                             )}
 
@@ -1131,11 +1105,11 @@ export const Spotify: React.FC = () => {
                             {/* Playlists - only show when playlists tab selected */}
                             {searchResultTab === 'playlists' && spotifyResults.playlists?.items && Array.isArray(spotifyResults.playlists.items) && spotifyResults.playlists.items.length > 0 && (
                                 <section>
-                                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-[repeat(var(--card-cols,5),minmax(0,1fr))] gap-4" style={{ '--card-cols': cardCols } as React.CSSProperties}>
+                                    <SpotifyCatalogGrid columns={cardCols}>
                                         {spotifyResults.playlists.items.filter((p: any) => p).map((playlist: any) => (
                                             <div
                                                 key={playlist.id}
-                                                className="bg-surface-1 hover:bg-surface-2 p-4 rounded-lg transition-colors group relative cursor-pointer"
+                                                className={spotifyCatalogCardClass}
                                                 onClick={() => navigate(`/spotify/playlist/${playlist.id}`)}
                                                 role="link"
                                                 tabIndex={0}
@@ -1147,14 +1121,7 @@ export const Spotify: React.FC = () => {
                                                     }
                                                 }}
                                             >
-                                                    <div className="aspect-square mb-4 relative shadow-lg rounded-md overflow-hidden">
-                                                        {playlist.images?.[0]?.url ? (
-                                                            <img src={playlist.images[0].url} alt={playlist.name} className="w-full h-full object-cover" />
-                                                        ) : (
-                                                            <div className="w-full h-full bg-surface-3 flex items-center justify-center">
-                                                                <Music size={40} className="text-text-subtle" />
-                                                            </div>
-                                                        )}
+                                                    <SpotifyCatalogCover artwork={playlist.images?.[0]?.url} alt={playlist.name}>
                                                         <div className="absolute right-2 bottom-2 flex gap-1 translate-y-0 md:translate-y-4 opacity-100 md:opacity-0 md:group-hover:translate-y-0 md:group-hover:opacity-100 md:group-focus-within:translate-y-0 md:group-focus-within:opacity-100 transition-all duration-200">
                                                             <button 
                                                                 onClick={(e) => { e.stopPropagation(); handleShufflePlaylist(playlist); }}
@@ -1183,7 +1150,7 @@ export const Spotify: React.FC = () => {
                                                                 <Play size={20} fill="currentColor" />
                                                             </button>
                                                         </div>
-                                                    </div>
+                                                    </SpotifyCatalogCover>
                                                     <h3 className="font-bold truncate text-text-main">{playlist.name || 'Untitled playlist'}</h3>
                                                     <p className="text-sm text-text-secondary truncate">By {playlist.owner?.display_name}</p>
                                                 <button
@@ -1201,7 +1168,7 @@ export const Spotify: React.FC = () => {
                                                 </button>
                                             </div>
                                         ))}
-                                    </div>
+                                    </SpotifyCatalogGrid>
                                 </section>
                             )}
 

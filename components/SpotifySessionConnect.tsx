@@ -11,7 +11,7 @@ const isSpotifyClientId = (value: string) => /^[a-f0-9]{32}$/i.test(value);
 const releaseClientId = (import.meta.env.VITE_SPOTIFY_CLIENT_ID ?? '').trim();
 const hasReleaseClientId = isSpotifyClientId(releaseClientId);
 
-export const SpotifySessionConnect: React.FC<{ onConnected?: () => void }> = ({ onConnected }) => {
+export const SpotifySessionConnect: React.FC<{ onConnected?: () => void; guest?: boolean }> = ({ onConnected, guest }) => {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const [browserRequired, setBrowserRequired] = useState(false);
@@ -124,8 +124,11 @@ export const SpotifySessionConnect: React.FC<{ onConnected?: () => void }> = ({ 
     return <div className="w-full max-w-lg space-y-4 text-left">
         {authRequired && <p className="text-warning text-sm">Your Spotify session expired. Connect again to continue.</p>}
         {connected && <p className="text-success text-sm">{webAPIOnly ? 'Spotify Web API connected' : 'Spotify session connected'}</p>}
-        <p className="text-sm text-text-secondary">Sign in once to search Spotify. With Spotify Premium, the same connection enables streaming and downloads in ViiB. Sign-in uses Chrome, Microsoft Edge, or Chromium.</p>
-        <p className="text-xs text-text-subtle">ViiB saves your session encrypted on this device and restores it when you reopen the app.</p>
+        {guest ? <p className="text-sm text-text-secondary">Connect to see your recently played tracks, saved albums, and personal playlists. Spotify Premium enables streaming and downloads in ViiB.</p>
+            : <>
+                <p className="text-sm text-text-secondary">Sign in to access your Spotify account in ViiB. With Spotify Premium, the same connection enables streaming and downloads in ViiB. Sign-in uses Chrome, Microsoft Edge, or Chromium.</p>
+                <p className="text-xs text-text-subtle">ViiB saves your session encrypted on this device and restores it when you reopen the app.</p>
+            </>}
         {busy && <p role="status" className="text-sm text-text-secondary">Waiting for Spotify sign-in…</p>}
         <div className="flex flex-wrap gap-3">
             <Button type="button" disabled={busy} onClick={() => void connect()}>{webAPIOnly ? 'Connect for streaming and downloads' : connected ? 'Switch Spotify account' : 'Sign in with Spotify'}</Button>

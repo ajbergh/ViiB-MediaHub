@@ -183,14 +183,53 @@ it('searches as a guest, opens rich details, and plays an exact local recording'
     expect(host.textContent).toContain('Guest Album · 2017-05-26 · 3:03');
     await tab('Play local copy');
     expect(playSong).toHaveBeenCalledExactlyOnceWith(local);
+    await tab('Back to results');
     await act(async () => trackButtons[1].click());
     expect(host.textContent).not.toContain('Play local copy');
     expect(fetchCatalog.mock.calls.map(([url]) => url)).toEqual([
-        '/api/spotify/guest/search?q=Daft+Punk',
+        '/api/spotify/guest/search?q=Daft+Punk&type=track%2Calbum%2Cartist%2Cplaylist',
         `/api/spotify/guest/track/${id}`,
         `/api/spotify/guest/track/${unmatched.id}`,
     ]);
     expect(mocks.search).not.toHaveBeenCalled();
+    expect(useStore.getState().spotifyConnected).toBe(false);
+});
+
+it('shares catalog filters and card sizing with guests and explains account features', async () => {
+    const album = { kind: 'album', id: '2noRn2Aes5aoNVsU6iWThc', title: 'Discovery', artists: ['Daft Punk'],
+        artwork: 'https://i.scdn.co/image/cover', url: 'https://open.spotify.com/album/2noRn2Aes5aoNVsU6iWThc' };
+    const playlist = { kind: 'playlist', id: '37i9dQZF1DXcBWIGoYBM5M', title: 'Guest mix', owner: 'Spotify',
+        url: 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M' };
+    const track = { kind: 'track', id: '11dFghVXANMlKmJXsNCbNl', title: 'Guest track', url: 'https://open.spotify.com/track/11dFghVXANMlKmJXsNCbNl' };
+    mocks.status.mockResolvedValue({ connected: false, authRequired: false });
+    const fetchCatalog = vi.fn(async (url: string) => {
+        if (url.includes('offset=10')) return Response.json({ albums: [{ ...album, id: '0tGPJ0bkWOUmH7MEOR77qc', title: 'More albums' }] });
+        if (url.includes('/playlist/')) return Response.json({ ...playlist, collection: { tracks: [track, null, track], total: 40 } });
+        return Response.json({ tracks: [track], albums: [album], artists: [], playlists: [playlist], next: { albums: 10 } });
+    });
+    vi.stubGlobal('fetch', fetchCatalog);
+    await mount();
+    expect(host.textContent).toContain('recently played tracks, saved albums, and personal playlists');
+    expect(host.textContent).toContain('Sign in with Spotify');
+    const input = host.querySelector<HTMLInputElement>('#spotify-guest-link')!;
+    await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'Daft Punk');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await tab('Search');
+    await tab('Albums (1)');
+    expect(host.querySelector('[aria-label="Card size"]')).toBeTruthy();
+    expect(host.querySelector(`img[src="${album.artwork}"]`)).toBeTruthy();
+    await tab('Load more');
+    expect(host.textContent).toContain('More albums');
+    expect(fetchCatalog).toHaveBeenLastCalledWith('/api/spotify/guest/search?q=Daft+Punk&type=album&offset=10', { signal: expect.any(AbortSignal) });
+    await tab('Playlists (1)');
+    await act(async () => host.querySelector<HTMLButtonElement>(`#spotify-guest-hit-${playlist.id}`)!.click());
+    expect(host.textContent).toContain('First 3 of 40 tracks');
+    const preview = [...host.querySelectorAll('ol[aria-label="Collection tracks"] li')];
+    expect(preview.map(row => row.textContent)).toEqual(['1Guest trackOpen in Spotify', '2Unavailable track', '3Guest trackOpen in Spotify']);
+    await tab('Back to results');
+    expect(document.activeElement?.id).toBe(`spotify-guest-hit-${playlist.id}`);
     expect(useStore.getState().spotifyConnected).toBe(false);
 });
 

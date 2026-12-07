@@ -105,9 +105,18 @@ func (g *guestSpotifyCatalog) search(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var search catalog.SearchResult
-	err := g.run(r.Context(), func(ctx context.Context, token auth.Token) error {
+	params := url.Values{"q": {query}, "type": {r.URL.Query().Get("type")}, "limit": {"10"}, "offset": {r.URL.Query().Get("offset")}}
+	if params.Get("type") == "" {
+		params.Set("type", "track")
+	}
+	searchQuery, err := catalog.ParseSearchQuery(params)
+	if err != nil || searchQuery.Offset > 1000 {
+		respondError(w, http.StatusBadRequest, "Invalid guest search parameters")
+		return
+	}
+	err = g.run(r.Context(), func(ctx context.Context, token auth.Token) error {
 		var err error
-		search, err = g.catalog.Search(ctx, token, catalog.SearchQuery{Term: query, Types: []string{"track"}, Limit: 10})
+		search, err = g.catalog.Search(ctx, token, searchQuery)
 		return err
 	})
 	if err != nil {
@@ -120,60 +129,160 @@ func (g *guestSpotifyCatalog) search(w http.ResponseWriter, r *http.Request) {
 		respondError(w, http.StatusBadGateway, "Spotify guest search unavailable")
 		return
 	}
-	tracks := make([]guestSpotifyMetadata, 0, len(search.Tracks.Items))
-	for _, track := range search.Tracks.Items {
-		if track != nil {
-			tracks = append(tracks, guestTrackMetadata(track))
+	result := map[string]any{}
+	next := map[string]int{}
+	addGuestSearchPage(result, next, "tracks", search.Tracks, guestTrackMetadata)
+	addGuestSearchPage(result, next, "albums", search.Albums, guestAlbumMetadata)
+	addGuestSearchPage(result, next, "artists", search.Artists, guestArtistMetadata)
+	addGuestSearchPage(result, next, "playlists", search.Playlists, guestPlaylistMetadata)
+	if len(next) > 0 {
+		result["next"] = next
+	}
+	respondJSON(w, result)
+}
+
+func addGuestSearchPage[T any](result map[string]any, next map[string]int, key string, page *catalog.Page[T], project func(*T) guestSpotifyMetadata) {
+	if page == nil {
+		return
+	}
+	items := make([]guestSpotifyMetadata, 0, len(page.Items))
+	for _, item := range page.Items {
+		if item != nil {
+			items = append(items, project(item))
 		}
 	}
-	respondJSON(w, struct {
-		Tracks []guestSpotifyMetadata `json:"tracks"`
-	}{Tracks: tracks})
+	result[key] = items
+	if page.Next != nil && page.Offset+page.Limit <= 1000 {
+		next[key] = page.Offset + page.Limit
+	}
 }
 
 func (g *guestSpotifyCatalog) metadata(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-	if chi.URLParam(r, "kind") == "track" && spotifyGuestID.MatchString(id) {
-		var track *catalog.Track
+	kind, id := chi.URLParam(r, "kind"), chi.URLParam(r, "id")
+	if (kind == "track" || kind == "album" || kind == "playlist") && spotifyGuestID.MatchString(id) {
+		var data guestSpotifyMetadata
 		err := g.run(r.Context(), func(ctx context.Context, token auth.Token) error {
 			var err error
-			track, err = g.catalog.Track(ctx, token, id)
+			data, err = g.detail(ctx, token, kind, id)
 			return err
 		})
 		if err == nil {
-			respondJSON(w, guestTrackMetadata(track))
+			respondJSON(w, data)
 			return
 		}
 	}
 	serveSpotifyGuestMetadata(g.embeds, w, r)
 }
 
-type guestSpotifyMetadata struct {
-	Kind        string   `json:"kind"`
-	ID          string   `json:"id"`
-	URL         string   `json:"url"`
-	Title       string   `json:"title"`
-	Artwork     string   `json:"artwork,omitempty"`
-	Artists     []string `json:"artists,omitempty"`
-	Album       string   `json:"album,omitempty"`
-	DurationMS  int      `json:"durationMs,omitempty"`
-	ReleaseDate string   `json:"releaseDate,omitempty"`
+func (g *guestSpotifyCatalog) detail(ctx context.Context, token auth.Token, kind, id string) (guestSpotifyMetadata, error) {
+	const previewLimit = 20
+	switch kind {
+	case "track":
+		track, err := g.catalog.Track(ctx, token, id)
+		if err == nil {
+			return guestTrackMetadata(track), nil
+		}
+		return guestSpotifyMetadata{}, err
+	case "album":
+		album, err := g.catalog.Album(ctx, token, catalog.AlbumQuery{ID: id, Limit: previewLimit})
+		if err != nil {
+			return guestSpotifyMetadata{}, err
+		}
+		data := guestAlbumMetadata(&album.AlbumSummary)
+		tracks := make([]*guestSpotifyMetadata, len(album.Tracks.Items))
+		for index, item := range album.Tracks.Items {
+			if item != nil {
+				track := guestTrackMetadata(&item.Track)
+				tracks[index] = &track
+			}
+		}
+		data.Collection = &guestSpotifyCollection{Tracks: tracks, Total: album.Tracks.Total}
+		return data, nil
+	case "playlist":
+		playlist, err := g.catalog.Playlist(ctx, token, catalog.PlaylistQuery{ID: id, Limit: previewLimit})
+		if err != nil {
+			return guestSpotifyMetadata{}, err
+		}
+		if playlist.Public != nil && !*playlist.Public {
+			return guestSpotifyMetadata{}, auth.ErrAuthenticationRequired
+		}
+		data := guestPlaylistMetadata(&playlist.PlaylistSummary)
+		tracks := make([]*guestSpotifyMetadata, len(playlist.Tracks.Items))
+		for index, item := range playlist.Tracks.Items {
+			if item != nil && item.Track != nil {
+				track := guestTrackMetadata(item.Track)
+				tracks[index] = &track
+			}
+		}
+		data.Collection = &guestSpotifyCollection{Tracks: tracks, Total: playlist.Tracks.Total}
+		return data, nil
+	default:
+		return guestSpotifyMetadata{}, catalog.ErrInvalidQuery
+	}
 }
 
-func guestTrackMetadata(track *catalog.Track) guestSpotifyMetadata {
-	metadata := guestSpotifyMetadata{Kind: "track", ID: track.ID, URL: "https://open.spotify.com/track/" + track.ID, Title: track.Name, Album: track.Album.Name, DurationMS: track.DurationMS}
-	for _, artist := range track.Artists {
-		metadata.Artists = append(metadata.Artists, artist.Name)
-	}
-	for _, image := range track.Album.Images {
+type guestSpotifyMetadata struct {
+	Kind        string                  `json:"kind"`
+	ID          string                  `json:"id"`
+	URL         string                  `json:"url"`
+	Title       string                  `json:"title"`
+	Artwork     string                  `json:"artwork,omitempty"`
+	Artists     []string                `json:"artists,omitempty"`
+	Album       string                  `json:"album,omitempty"`
+	DurationMS  int                     `json:"durationMs,omitempty"`
+	ReleaseDate string                  `json:"releaseDate,omitempty"`
+	Owner       string                  `json:"owner,omitempty"`
+	Collection  *guestSpotifyCollection `json:"collection,omitempty"`
+}
+
+type guestSpotifyCollection struct {
+	Tracks []*guestSpotifyMetadata `json:"tracks"`
+	Total  int                     `json:"total"`
+}
+
+func guestSpotifyItem(kind, id, name string, images []catalog.Image) guestSpotifyMetadata {
+	metadata := guestSpotifyMetadata{Kind: kind, ID: id, URL: "https://open.spotify.com/" + kind + "/" + id, Title: name}
+	for _, image := range images {
 		if artwork := guestSpotifyArtwork(image.URL); artwork != "" {
 			metadata.Artwork = artwork
 			break
 		}
 	}
+	return metadata
+}
+
+func (m *guestSpotifyMetadata) setArtists(artists []catalog.SimpleArtist) {
+	for _, artist := range artists {
+		m.Artists = append(m.Artists, artist.Name)
+	}
+}
+
+func guestTrackMetadata(track *catalog.Track) guestSpotifyMetadata {
+	metadata := guestSpotifyItem("track", track.ID, track.Name, track.Album.Images)
+	metadata.Album, metadata.DurationMS = track.Album.Name, track.DurationMS
+	metadata.setArtists(track.Artists)
 	if track.Album.ReleaseDate != nil {
 		metadata.ReleaseDate = *track.Album.ReleaseDate
 	}
+	return metadata
+}
+
+func guestAlbumMetadata(album *catalog.AlbumSummary) guestSpotifyMetadata {
+	metadata := guestSpotifyItem("album", album.ID, album.Name, album.Images)
+	metadata.setArtists(album.Artists)
+	if album.ReleaseDate != nil {
+		metadata.ReleaseDate = *album.ReleaseDate
+	}
+	return metadata
+}
+
+func guestArtistMetadata(artist *catalog.ArtistSummary) guestSpotifyMetadata {
+	return guestSpotifyItem("artist", artist.ID, artist.Name, artist.Images)
+}
+
+func guestPlaylistMetadata(playlist *catalog.PlaylistSummary) guestSpotifyMetadata {
+	metadata := guestSpotifyItem("playlist", playlist.ID, playlist.Name, playlist.Images)
+	metadata.Owner = playlist.Owner.DisplayName
 	return metadata
 }
 
