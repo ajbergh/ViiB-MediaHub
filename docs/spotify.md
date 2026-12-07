@@ -14,6 +14,8 @@ Artist results can show Spotify's About text, monthly listeners, and top tracks 
 
 **Your Library → Artists** shows Spotify bios, monthly listeners, and top tracks for artists with an existing Spotify link. Linked library albums show the Spotify label and explicit markers on tracks with matching Spotify IDs. This works while Spotify is disconnected.
 
+Open a public playlist and select **Create local DJ crate** to review up to 1,000 entries. ViiB checks for local copies by Spotify recording ID first, then by title, artist, and duration. Review ambiguous matches and skip any entries you want to leave out. The saved playlist keeps Spotify's order and repeated tracks. BPM, Camelot key, energy, and beatgrid verification use the local library's analysis. After saving, use **Find transitions in crate** to rank analyzed tracks within the saved playlist.
+
 After ViiB retrieves public artist or album details, it saves them in the local SQLite database. Linked library pages display the saved details first. ViiB tries to refresh complete entries after seven days when you reopen them and keeps the saved copy available offline. Artwork URLs still depend on the Spotify image service unless your library already has local artwork.
 
 You can paste an `open.spotify.com` link or Spotify URI for a track, album, artist, or playlist. ViiB uses Spotify oEmbed as a fallback when richer details are unavailable. The live check on December 6, 2026 returned titles and artwork for all four sample types. Playlist links are outside Spotify's documented oEmbed entity list. [Spotify oEmbed reference](https://developer.spotify.com/documentation/embeds/reference/oembed)

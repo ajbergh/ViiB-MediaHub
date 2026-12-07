@@ -243,6 +243,7 @@ it('shares catalog filters and card sizing with guests and explains account feat
     await tab('Playlists (1)');
     await act(async () => host.querySelector<HTMLButtonElement>(`#spotify-guest-hit-${playlist.id}`)!.click());
     expect(host.textContent).toContain('First 3 of 40 tracks');
+    expect(host.textContent).toContain('Create local DJ crate');
     const preview = [...host.querySelectorAll('ol[aria-label="Collection tracks"] li')];
     expect(preview.map(row => row.textContent)).toEqual(['1Guest trackOpen in Spotify', '2Unavailable track', '3Guest trackOpen in Spotify']);
     await tab('Back to results');

@@ -360,6 +360,7 @@ func TestSpotifyGuestCatalogLive(t *testing.T) {
 		{"artist/13ubrt8QOOCPljQ2FL1Kca", "artist"},
 		{"album/2noRn2Aes5aoNVsU6iWThc", "album"},
 		{"playlist/37i9dQZF1DXcBWIGoYBM5M", "playlist"},
+		{"playlist/37i9dQZF1DXcBWIGoYBM5M/crate", "playlist"},
 	} {
 		t.Run(tc.path, func(t *testing.T) {
 			res := httptest.NewRecorder()
@@ -392,6 +393,9 @@ func TestSpotifyGuestCatalogLive(t *testing.T) {
 			}
 			if preview.Collection == nil || len(preview.Collection.Tracks) == 0 || preview.Collection.Total < len(preview.Collection.Tracks) {
 				t.Fatalf("missing live %s preview: %s", tc.kind, res.Body)
+			}
+			if strings.HasSuffix(tc.path, "/crate") && (len(preview.Collection.Tracks) <= 20 || len(preview.Collection.Tracks) != min(preview.Collection.Total, guestCrateTrackLimit)) {
+				t.Fatalf("crate did not read beyond the preview: %+v", preview.Collection)
 			}
 			if tc.kind == "album" && (preview.Label == "" || preview.Collection.Tracks[0] == nil || preview.Collection.Tracks[0].TrackNumber != 1 || preview.Collection.Tracks[0].DiscNumber != 1) {
 				t.Fatal("missing live album label or disc/track numbering")

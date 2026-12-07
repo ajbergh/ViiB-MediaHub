@@ -5,6 +5,7 @@ import { useStore } from '../store';
 import { formatTime } from '../utils';
 import type { GuestSpotifyMetadata as GuestMetadata } from '../services/spotifyGuest';
 import { SpotifyArtistAbout } from './SpotifyArtistAbout';
+import { SpotifyGuestCrate } from './SpotifyGuestCrate';
 import { SpotifyCatalogCover, SpotifyCatalogGrid, spotifyCatalogCardClass, SpotifySearchCategories, spotifySearchCategories, type SpotifySearchCategory } from './SpotifySearchResults';
 import { Button } from './ui/Button';
 import { CardSizeSlider } from './ui/CardSizeSlider';
@@ -188,6 +189,7 @@ export function SpotifyGuestLookup({ cardColumns, onCardColumnsChange }: {
                             )}
                         </div>
                     </div>
+                    {result.kind === 'playlist' && <SpotifyGuestCrate key={result.id} playlist={result} />}
                     {result.biography && <SpotifyArtistAbout name={result.title} biography={result.biography} url={result.url} />}
                     {!!result.topTracks?.length && <section>
                         <h3 className="font-semibold mb-2">Top tracks</h3>

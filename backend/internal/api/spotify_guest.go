@@ -45,11 +45,16 @@ var spotifyGuest = newGuestSpotifyCatalog(spotifyGuestClient)
 
 func (g *guestSpotifyCatalog) register(r chi.Router, database *db.DB) {
 	r.Get("/spotify/guest/search", g.search)
+	r.Get("/spotify/guest/playlist/{id}/crate", g.cratePlaylist)
 	r.Get("/spotify/guest/{kind}/{id}", func(w http.ResponseWriter, r *http.Request) { g.metadata(database, w, r) })
 }
 
 func (g *guestSpotifyCatalog) run(ctx context.Context, read func(context.Context, auth.Token) error) error {
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	return g.runWithTimeout(ctx, 10*time.Second, read)
+}
+
+func (g *guestSpotifyCatalog) runWithTimeout(ctx context.Context, timeout time.Duration, read func(context.Context, auth.Token) error) error {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	select {
 	case g.gate <- struct{}{}:
@@ -277,14 +282,7 @@ func (g *guestSpotifyCatalog) detail(ctx context.Context, token auth.Token, kind
 			return guestSpotifyMetadata{}, auth.ErrAuthenticationRequired
 		}
 		data := guestPlaylistMetadata(&playlist.PlaylistSummary)
-		tracks := make([]*guestSpotifyMetadata, len(playlist.Tracks.Items))
-		for index, item := range playlist.Tracks.Items {
-			if item != nil && item.Track != nil {
-				track := guestTrackMetadata(item.Track)
-				tracks[index] = &track
-			}
-		}
-		data.Collection = &guestSpotifyCollection{Tracks: tracks, Total: playlist.Tracks.Total}
+		data.Collection = &guestSpotifyCollection{Tracks: guestPlaylistTracks(playlist.Tracks.Items), Total: playlist.Tracks.Total}
 		return data, nil
 	default:
 		return guestSpotifyMetadata{}, catalog.ErrInvalidQuery
