@@ -8,11 +8,18 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ajbergh/ViiB-MediaHub/releases">Download</a> ·
+  <a href="https://github.com/ajbergh/ViiB-MediaHub/releases/tag/v1.0.0-rc10">Download v1.0.0-rc10</a> ·
   <a href="#the-tour">Take the tour</a> ·
   <a href="#features">Features</a> ·
   <a href="#quick-start">Get started</a> ·
   <a href="docs/index.md">Documentation</a>
+</p>
+
+<p align="center">
+  <strong>Installers</strong><br/>
+  <a href="https://github.com/ajbergh/ViiB-MediaHub/releases/download/v1.0.0-rc10/ViiB-MediaHub-1.0.0-rc10-windows-x64-setup.exe">Windows x64</a> ·
+  <a href="https://github.com/ajbergh/ViiB-MediaHub/releases/download/v1.0.0-rc10/ViiB-MediaHub-1.0.0-rc10-macos-arm64.dmg">macOS Apple Silicon</a> ·
+  <a href="https://github.com/ajbergh/ViiB-MediaHub/releases/download/v1.0.0-rc10/ViiB-MediaHub-1.0.0-rc10-linux-amd64.deb">Linux x64</a>
 </p>
 
 https://github.com/user-attachments/assets/ae743aad-347b-4bbe-be5a-2788e396ce02
