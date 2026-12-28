@@ -86,7 +86,7 @@ const QueueRow = React.memo<QueueRowProps>(({
           type="button"
           onClick={() => onPlay(index)}
           aria-label={`Play ${song.title}`}
-          className="absolute inset-0 bg-surface-0/60 hidden group-hover:flex items-center justify-center cursor-pointer"
+          className="absolute inset-0 bg-surface-0/60 hidden group-hover:flex group-focus-within:flex focus-visible:flex items-center justify-center cursor-pointer"
         >
           <Play size={16} aria-hidden="true" className="text-text-main fill-current" />
         </button>
@@ -112,7 +112,7 @@ const QueueRow = React.memo<QueueRowProps>(({
 
       <button
         onClick={(e) => { e.stopPropagation(); onRemove(index); }}
-        className="p-1.5 rounded-md hover:bg-surface-3 text-text-subtle opacity-0 group-hover:opacity-100 hover:text-error transition-all"
+        className="p-1.5 rounded-md hover:bg-surface-3 text-text-subtle opacity-0 group-hover:opacity-100 focus-visible:opacity-100 group-focus-within:opacity-100 hover:text-error transition-all"
         title="Remove from Queue"
         aria-label={`Remove ${song.title} from queue`}
       >
@@ -144,6 +144,7 @@ export const Queue: React.FC = () => {
     draggedIndex.current = index;
     setDraggedItemIndex(index);
     e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData?.('text/plain', String(index));
   }, []);
 
   const handleDragOver = useCallback((e: React.DragEvent, _index: number) => {
@@ -167,6 +168,9 @@ export const Queue: React.FC = () => {
     openContextMenu(e, ContextMenuType.QUEUE_ITEM, { song, index });
   }, [openContextMenu]);
 
+  const resizeCleanupRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => { resizeCleanupRef.current?.(); }, []);
+
   const handleMouseDown = (e: React.MouseEvent) => {
     e.preventDefault();
     const startY = e.clientY;
@@ -178,13 +182,15 @@ export const Queue: React.FC = () => {
       setHeight(newHeight);
     };
 
-    const handleMouseUp = () => {
+    const cleanup = () => {
       document.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseup', handleMouseUp);
+      document.removeEventListener('mouseup', cleanup);
+      resizeCleanupRef.current = null;
     };
+    resizeCleanupRef.current = cleanup;
 
     document.addEventListener('mousemove', handleMouseMove);
-    document.addEventListener('mouseup', handleMouseUp);
+    document.addEventListener('mouseup', cleanup);
   };
 
   const jumpToCurrent = () => {

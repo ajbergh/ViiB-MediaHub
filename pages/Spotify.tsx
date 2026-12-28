@@ -989,6 +989,7 @@ export const Spotify: React.FC = () => {
                                                 tabIndex={0}
                                                 aria-label={`Open Spotify album ${album.name}`}
                                                 onKeyDown={(e) => {
+                                                    if (e.target !== e.currentTarget) return;
                                                     if (e.key === 'Enter' || e.key === ' ') {
                                                         e.preventDefault();
                                                         navigate(`/spotify/album/${album.id}`);
@@ -1115,6 +1116,7 @@ export const Spotify: React.FC = () => {
                                                 tabIndex={0}
                                                 aria-label={`Open Spotify playlist ${playlist.name || 'Untitled playlist'}`}
                                                 onKeyDown={(e) => {
+                                                    if (e.target !== e.currentTarget) return;
                                                     if (e.key === 'Enter' || e.key === ' ') {
                                                         e.preventDefault();
                                                         navigate(`/spotify/playlist/${playlist.id}`);
@@ -1450,6 +1452,7 @@ export const Spotify: React.FC = () => {
                                     tabIndex={0}
                                     aria-label={`Open Spotify album ${item.album.name}`}
                                     onKeyDown={(e) => {
+                                        if (e.target !== e.currentTarget) return;
                                         if (e.key === 'Enter' || e.key === ' ') {
                                             e.preventDefault();
                                             navigate(`/spotify/album/${item.album.id}`, { state: savedLibraryDownloadState('saved_albums', item.album.id, spotifySessionGeneration) });
@@ -1543,6 +1546,7 @@ export const Spotify: React.FC = () => {
                                     tabIndex={0}
                                     aria-label={`Open Spotify playlist ${playlist.name || 'Untitled playlist'}`}
                                     onKeyDown={(e) => {
+                                        if (e.target !== e.currentTarget) return;
                                         if (e.key === 'Enter' || e.key === ' ') {
                                             e.preventDefault();
                                             navigate(`/spotify/playlist/${playlist.id}`, { state: savedLibraryDownloadState('saved_playlists', playlist.id, spotifySessionGeneration) });

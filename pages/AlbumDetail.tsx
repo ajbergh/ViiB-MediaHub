@@ -6,6 +6,7 @@
  * @module AlbumDetail
  */
 
+import { splitArtistNames } from '../lib/artistNames';
 import React, { useMemo, useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { useStore, useAlbumCovers } from '../store';
@@ -50,6 +51,7 @@ const AlbumHeader: React.FC<{ context?: any }> = ({ context }) => {
         setShowFullDesc,
         isRefreshing,
         handleRefreshMetadata,
+        handleDownloadAlbum,
         openMetadataEditor,
     } = context;
 
@@ -107,12 +109,17 @@ const AlbumHeader: React.FC<{ context?: any }> = ({ context }) => {
                                     <span className="text-[10px]">{artist?.charAt(0)}</span>
                                 )}
                             </div>
-                            <span
+                            <button
+                                type="button"
                                 className="hover:underline cursor-pointer font-bold"
+                                onClick={() => {
+                                    const target = splitArtistNames(artist)[0] || artist;
+                                    if (target) navigate(`/artist/${encodeURIComponent(target)}`);
+                                }}
                                 onContextMenu={(e) => openContextMenu(e, ContextMenuType.ARTIST, {name: artist})}
                             >
                                 {artist}
-                            </span>
+                            </button>
                         </div>
                         <span className="w-1 h-1 bg-white rounded-full mx-1"></span>
                         <span>
@@ -150,7 +157,7 @@ const AlbumHeader: React.FC<{ context?: any }> = ({ context }) => {
                         )}
                     </button>
                     <AlbumLikeButton albumKey={metadataKey} size={32} className="text-text-secondary hover:text-text-main" />
-                    <button type="button" className="min-w-[32px] min-h-[32px] inline-flex items-center justify-center shrink-0 text-text-secondary hover:text-text-main transition-all duration-200" aria-label="Download album"><Download size={32} /></button>
+                    <button type="button" onClick={handleDownloadAlbum} className="min-w-[32px] min-h-[32px] inline-flex items-center justify-center shrink-0 text-text-secondary hover:text-text-main transition-all duration-200" aria-label="Download album" title={metadata?.spotifyId ? 'Download album' : 'No Spotify album match'}><Download size={32} /></button>
                     <div className="relative shrink-0">
                         <button
                             type="button"
@@ -283,6 +290,20 @@ export const AlbumDetail: React.FC = () => {
         }
     };
 
+    const handleDownloadAlbum = async () => {
+        if (!metadata?.spotifyId) {
+            showToast({ type: 'warning', message: 'No Spotify album match is available to download. Refresh metadata first.' });
+            return;
+        }
+        try {
+            await api.downloadAlbum(metadata.spotifyId, decodedAlbumName, artist || 'Unknown Artist');
+            showToast({ type: 'success', message: `Album download queued: ${decodedAlbumName}` });
+        } catch (error) {
+            console.error('Failed to queue album download:', error);
+            showToast({ type: 'error', message: error instanceof Error ? error.message : 'Could not queue album download.' });
+        }
+    };
+
     // A Plex-backed copy makes PMS artwork authoritative for this logical
     // album. If Plex supplies no artwork, do not borrow local or Spotify art.
     const plexBacked = albumSongs.some(song => isPlexSourcePath(song.path));
@@ -368,6 +389,7 @@ export const AlbumDetail: React.FC = () => {
         setShowFullDesc,
         isRefreshing,
         handleRefreshMetadata,
+        handleDownloadAlbum,
         openMetadataEditor: () => setMetadataEditor({
             album: decodedAlbumName,
             artist,

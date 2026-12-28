@@ -1,5 +1,6 @@
 /** Derives Home shelves, spotlight items, shortcuts, and statistics from application state. */
 
+import { indexPlaylistSongs, resolvePlaylistSongs } from '../../lib/playlistContents';
 import React, { useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import { useAlbums, useArtists, useStore } from '../../store';
@@ -327,7 +328,7 @@ export const useHomeContent = (): HomeContent => {
   const getArtistImage = (artist: Artist) => artistMetadata[artist.name]?.imageUrl || artist.imageUrl;
 
   const playAlbum = (album: Album) => {
-    const albumSongs = sortSongsForAlbum(songs.filter((song) => song.album === album.name));
+    const albumSongs = sortSongsForAlbum(songs.filter((song) => song.album === album.name && (song.albumArtist || song.artist) === album.artist));
     if (albumSongs.length > 0) {
       void playSong(albumSongs[0], albumSongs);
     }
@@ -339,14 +340,21 @@ export const useHomeContent = (): HomeContent => {
 
   const playArtist = (artist: Artist) => {
     const artistName = artist.name.toLowerCase();
-    const artistSongs = songs.filter((song) => song.artist.toLowerCase().includes(artistName));
+    const artistSongs = songs.filter((song) => {
+      const credits = [
+        ...splitArtistNames(song.artist || ''),
+        ...splitArtistNames(song.albumArtist || ''),
+      ];
+      return credits.some(name => name.toLowerCase() === artistName);
+    });
     if (artistSongs.length > 0) {
       void playSong(artistSongs[0], artistSongs);
     }
   };
 
   const playMix = (mix: SmartMix) => {
-    const mixSongs = songs.filter((song) => mix.songIds.includes(song.id));
+    const index = indexPlaylistSongs(songs);
+    const mixSongs = resolvePlaylistSongs(mix.songIds, index);
     if (mixSongs.length > 0) {
       void playSong(mixSongs[0], mixSongs);
     }

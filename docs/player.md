@@ -12,7 +12,7 @@ The full DJ workspace uses its own deck and mixer controls and hides the normal 
 
 ## Player Bar
 
-The player shows artwork, title, artist/album, previous/play-next controls, progress, volume, queue, EQ, shuffle/repeat, and Now Playing access. Secondary controls collapse on narrow layouts.
+The player shows artwork, title, artist/album, previous/play-next controls, progress, volume, queue, EQ, and Now Playing access. Shuffle and repeat controls are placeholder disabled buttons and are not yet available. Secondary controls collapse on narrow layouts.
 
 ### Core controls
 
@@ -21,8 +21,6 @@ The player shows artwork, title, artist/album, previous/play-next controls, prog
 | Previous | Previous queued track, or restart the current track when appropriate |
 | Play/Pause | Toggle playback |
 | Next | Skip to the next queued track |
-| Shuffle | Toggle shuffled queue behavior |
-| Repeat | Cycle Off → Repeat All → Repeat One |
 
 ---
 

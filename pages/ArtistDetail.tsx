@@ -68,8 +68,8 @@ export const ArtistDetail: React.FC = () => {
     }, [songs, decodedArtistName]);
 
     const artistAlbums = useMemo(() => {
-        const albumNames = new Set(artistSongs.map(s => s.album));
-        return allAlbums.filter(album => albumNames.has(album.name))
+        const albumKeys = new Set(artistSongs.map(s => `${s.album}\u0000${s.albumArtist || s.artist}`));
+        return allAlbums.filter(album => albumKeys.has(`${album.name}\u0000${album.artist}`))
             .sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
     }, [artistSongs, allAlbums]);
 

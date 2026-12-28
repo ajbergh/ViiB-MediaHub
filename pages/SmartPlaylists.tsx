@@ -127,6 +127,14 @@ export const SmartPlaylists: React.FC = () => {
   const setAIDJPrompt = useStore(state => state.setAIDJPrompt);
   const setAIDJGeneratedSongs = useStore(state => state.setAIDJGeneratedSongs);
   const setAIDJFilter = useStore(state => state.setAIDJFilter);
+  const setAIDJPlan = useStore(state => state.setAIDJPlan);
+  const setAIDJPhases = useStore(state => state.setAIDJPhases);
+  const setAIDJNarration = useStore(state => state.setAIDJNarration);
+  const clearDJPlanState = () => {
+    (setAIDJPlan as ((value: null) => void) | undefined)?.(null);
+    (setAIDJPhases as ((value: never[]) => void) | undefined)?.([]);
+    (setAIDJNarration as ((value: null) => void) | undefined)?.(null);
+  };
   const setAIDJValidation = useStore(state => state.setAIDJValidation);
   const setAIDJIsLoading = useStore(state => state.setAIDJIsLoading);
   const setAIDJDiscoverMode = useStore(state => state.setAIDJDiscoverMode);
@@ -158,7 +166,7 @@ export const SmartPlaylists: React.FC = () => {
     : 0;
 
   const handleGenerate = async () => {
-    if (!aiDjPrompt.trim()) return;
+    if (!aiDjPrompt.trim() || aiDjIsLoading) return;
     const requestSession = useStore.getState().spotifySessionGeneration;
     const requestId = ++generationRequest.current;
     const isCurrentRequest = () => requestId === generationRequest.current && requestSession === useStore.getState().spotifySessionGeneration;
@@ -168,6 +176,7 @@ export const SmartPlaylists: React.FC = () => {
     setAIDJGeneratedSongs([]);
     setAIDJFilter(null);
     setAIDJValidation(null);
+    clearDJPlanState();
     setRetrievalDiagnostics(null);
 
     try {
@@ -208,6 +217,9 @@ export const SmartPlaylists: React.FC = () => {
       } else {
         setAIDJGeneratedSongs(songs);
         setAIDJFilter(result.filter || null);
+        setAIDJPlan(null);
+        setAIDJPhases([]);
+        setAIDJNarration(null);
       }
       
       if (songs.length === 0) {
