@@ -109,6 +109,8 @@ export const Settings: React.FC = () => {
   const [supportBundleStatus, setSupportBundleStatus] = useState<'idle' | 'working' | 'success' | 'error'>('idle');
   const [supportBundleMessage, setSupportBundleMessage] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const activeEnrichmentStreamRef = useRef<EventSource | null>(null);
+  const settingsMountedRef = useRef(true);
   
   // Folder browser state
   const [showFolderBrowser, setShowFolderBrowser] = useState(false);
@@ -283,13 +285,25 @@ export const Settings: React.FC = () => {
       };
       void loadSemanticSettings();
       const timer = window.setInterval(() => {
-          void refreshSemanticStatus().catch((e) => console.error('Failed to refresh semantic index status:', e));
+          if (!active) return;
+          void api.getSemanticStatus()
+              .then(status => { if (active) setSemanticStatus(status); })
+              .catch((e) => console.error('Failed to refresh semantic index status:', e));
       }, 4000);
       return () => {
           active = false;
           window.clearInterval(timer);
       };
   }, [backendAvailable]);
+
+  useEffect(() => {
+      settingsMountedRef.current = true;
+      return () => {
+          settingsMountedRef.current = false;
+          activeEnrichmentStreamRef.current?.close();
+          activeEnrichmentStreamRef.current = null;
+      };
+  }, []);
 
   // Load Last.FM Settings
   useEffect(() => {
@@ -1366,7 +1380,9 @@ export const Settings: React.FC = () => {
                           });
 
                           try {
-                            await api.enrichAllMetadataStream(forceUnified, (progress) => {
+                            activeEnrichmentStreamRef.current?.close();
+                            const stream = await api.enrichAllMetadataStream(forceUnified, (progress) => {
+                              if (!settingsMountedRef.current) return;
                             setUnifiedStatus(progress.message);
                             updateGlobalEnrichmentStatus(progress, 'AI metadata enrichment is running');
 
@@ -1396,6 +1412,11 @@ export const Settings: React.FC = () => {
                               setUnifiedStatus(`Error: ${progress.error || progress.message}`);
                             }
                             });
+                            if (!settingsMountedRef.current) {
+                              stream.close();
+                              return;
+                            }
+                            activeEnrichmentStreamRef.current = stream;
                           } catch (error) {
                             console.error('Failed to open metadata enrichment stream:', error);
                             setIsUnifiedEnriching(false);

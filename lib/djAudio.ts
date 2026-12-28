@@ -238,6 +238,7 @@ export class DJAudioEngine {
   private fourChannelOutput: ReturnType<typeof connectFourChannelOutput> | null = null;
   private headphoneStreamSource: MediaStreamAudioSourceNode | null = null;
   private headphoneAudioElement: HTMLAudioElement | null = null;  // Fallback for routing
+  private masterStreamDestinations: MediaStreamAudioDestinationNode[] = [];
 
   // Configuration
   private config: Required<DJAudioEngineConfig>;
@@ -917,6 +918,7 @@ export class DJAudioEngine {
     const generation = deck === 'A' ? ++this.trackLoadGenerationA : ++this.trackLoadGenerationB;
     if (deck === 'A') this.activeTrackLoadGenerationA = generation; else this.activeTrackLoadGenerationB = generation;
     if (deck === 'A') this.loadedTrackIdA = null; else this.loadedTrackIdB = null;
+    delete this.deckTracks[deck];
 
     this.clearScratchAudio(deck);
     this.resetAutoGain(deck);
@@ -943,6 +945,7 @@ export class DJAudioEngine {
 
     if (generation !== (deck === 'A' ? this.trackLoadGenerationA : this.trackLoadGenerationB)) return;
     if (deck === 'A') this.loadedTrackIdA = track.id; else this.loadedTrackIdB = track.id;
+    this.deckTracks[deck] = track;
     this.deckAudioUrls[deck] = audioUrl;
     if (!(source instanceof StemDeckSource && source.getStemStatus().mode === 'stems')) this.queueScratchAudio(deck, audioUrl, generation);
 
@@ -950,6 +953,7 @@ export class DJAudioEngine {
   }
 
   private autoGainLoads: Partial<Record<DeckId, AbortController>> = {};
+  private deckTracks: Partial<Record<DeckId, Song>> = {};
 
   private resetAutoGain(deck: DeckId): void {
     this.autoGainLoads[deck]?.abort();
@@ -978,6 +982,7 @@ export class DJAudioEngine {
   private async analyzeAutoGain(deck: DeckId, audioUrl: string, generation: number): Promise<void> {
     const context = this.audioContext;
     if (!context) return;
+    this.autoGainLoads[deck]?.abort();
     const controller = new AbortController();
     this.autoGainLoads[deck] = controller;
     const current = () => !controller.signal.aborted && context === this.audioContext && generation === this.getDeckLoadGeneration(deck);
@@ -1034,6 +1039,7 @@ export class DJAudioEngine {
     if (deck === 'A') { ++this.trackLoadGenerationA; this.activeTrackLoadGenerationA = null; }
     else { ++this.trackLoadGenerationB; this.activeTrackLoadGenerationB = null; }
     if (deck === 'A') this.loadedTrackIdA = null; else this.loadedTrackIdB = null;
+    delete this.deckTracks[deck];
     this.clearScratchAudio(deck);
     this.resetAutoGain(deck);
     delete this.deckAudioUrls[deck];
@@ -1235,6 +1241,7 @@ export class DJAudioEngine {
     this.bindDeckSourceListeners(deck, source);
     if (deck === 'A') { ++this.trackLoadGenerationA; this.loadedTrackIdA = prepared.track.id; }
     else { ++this.trackLoadGenerationB; this.loadedTrackIdB = prepared.track.id; }
+    this.deckTracks[deck] = prepared.track;
     prepared.state = 'committed';
     this.deckAudioUrls[deck] = prepared.audioURL;
     if (!(source instanceof StemDeckSource && source.getStemStatus().mode === 'stems')) this.queueScratchAudio(deck, this.deckAudioUrls[deck]!, this.getDeckLoadGeneration(deck));
@@ -1885,6 +1892,10 @@ export class DJAudioEngine {
   }
 
   private async ensureHeadphoneOutputPlaying(): Promise<void> {
+    if (this.headphoneAndMasterSameDevice()) {
+      await this.suspendHeadphoneOutput();
+      return;
+    }
     if (this.headphoneContext) {
       if (this.headphoneContext.state === 'suspended') {
         try {
@@ -1932,10 +1943,25 @@ export class DJAudioEngine {
       return;
     }
     const audio = this.headphoneAudioElement;
-    if (audio && !audio.paused) {
+    if (audio && typeof audio.pause === 'function' && !audio.paused) {
       audio.pause();
       console.log('🎧 Headphone audio element paused (same-device guard)');
     }
+  }
+
+  /** Re-apply auto-gain after the user toggles normalization for a loaded deck. */
+  refreshAutoGain(deck: DeckId): void {
+    const mixer = useStore.getState().djMixer;
+    const enabled = deck === 'A' ? mixer.autoGainA : mixer.autoGainB;
+    if (enabled) {
+      const track = this.deckTracks[deck];
+      const audioUrl = this.deckAudioUrls[deck];
+      // A track loaded while auto-gain was off never had its factor computed.
+      if (track && audioUrl && !this.autoGainLoads[deck] && this.getAutoGainFactor(deck) === 1) {
+        this.prepareAutoGain(deck, track, audioUrl, this.getDeckLoadGeneration(deck));
+      }
+    }
+    this.applyAutoGain(deck);
   }
 
   private async ensureMainOutputElementPlaying(): Promise<void> {
@@ -2983,7 +3009,7 @@ export class DJAudioEngine {
     current: Uint8Array<ArrayBuffer> | null,
     analyser: AnalyserNode,
   ): Uint8Array<ArrayBuffer> {
-    const length = analyser.frequencyBinCount || 128;
+    const length = analyser.fftSize || 256;
     if (current && current.length === length) return current;
     return new Uint8Array(length);
   }
@@ -3014,23 +3040,23 @@ export class DJAudioEngine {
 
     if (aActive && this.analyserA) {
       this.vuDataA = this.ensureVUDataBuffer(this.vuDataA, this.analyserA);
-      this.analyserA.getByteFrequencyData(this.vuDataA);
-      const avg = this.getAverageLevel(this.vuDataA);
-      levels.deckA = { left: avg, right: avg };
+      this.analyserA.getByteTimeDomainData(this.vuDataA);
+      const level = this.getRmsLevel(this.vuDataA);
+      levels.deckA = { left: level, right: level };
     }
 
     if (bActive && this.analyserB) {
       this.vuDataB = this.ensureVUDataBuffer(this.vuDataB, this.analyserB);
-      this.analyserB.getByteFrequencyData(this.vuDataB);
-      const avg = this.getAverageLevel(this.vuDataB);
-      levels.deckB = { left: avg, right: avg };
+      this.analyserB.getByteTimeDomainData(this.vuDataB);
+      const level = this.getRmsLevel(this.vuDataB);
+      levels.deckB = { left: level, right: level };
     }
 
     if (this.analyserMaster) {
       this.vuDataMaster = this.ensureVUDataBuffer(this.vuDataMaster, this.analyserMaster);
-      this.analyserMaster.getByteFrequencyData(this.vuDataMaster);
-      const avg = this.getAverageLevel(this.vuDataMaster);
-      levels.master = { left: avg, right: avg };
+      this.analyserMaster.getByteTimeDomainData(this.vuDataMaster);
+      const level = this.getRmsLevel(this.vuDataMaster);
+      levels.master = { left: level, right: level };
     }
 
     this.vuLevels = levels;
@@ -3073,12 +3099,14 @@ export class DJAudioEngine {
     }
   }
 
-  private getAverageLevel(dataArray: Uint8Array): number {
-    let sum = 0;
+  private getRmsLevel(dataArray: Uint8Array): number {
+    if (dataArray.length === 0) return 0;
+    let sumSquares = 0;
     for (let i = 0; i < dataArray.length; i++) {
-      sum += dataArray[i];
+      const sample = (dataArray[i] - 128) / 128;
+      sumSquares += sample * sample;
     }
-    return (sum / dataArray.length) / 255; // Normalize to 0-1
+    return Math.min(1, Math.sqrt(sumSquares / dataArray.length));
   }
 
   // ============================================================================
@@ -3128,6 +3156,7 @@ export class DJAudioEngine {
     this.clearScratchAudio('B');
     this.resetAutoGain('A');
     this.resetAutoGain('B');
+    this.deckTracks = {};
     clearTimeout(this.scratchTimer);
     this.scratchTimer = undefined;
     this.scratchModule = null;
@@ -3163,10 +3192,16 @@ export class DJAudioEngine {
     this.deckSourceA = null;
     this.deckSourceB = null;
 
+    for (const dest of this.masterStreamDestinations) {
+      try { this.masterGain?.disconnect(dest); } catch { /* already disconnected */ }
+    }
+    this.masterStreamDestinations = [];
+
     // Clean up routed main output audio element
     if (this.mainOutputAudioElement) {
       this.mainOutputAudioElement.pause();
       this.mainOutputAudioElement.srcObject = null;
+      this.mainOutputAudioElement.remove();
       this.mainOutputAudioElement = null;
     }
     this.mainOutputStreamDestination = null;
@@ -3225,6 +3260,7 @@ export class DJAudioEngine {
     const dest = this.audioContext.createMediaStreamDestination();
     // Tap after masterGain (before limiter) to get clean signal
     this.masterGain.connect(dest);
+    this.masterStreamDestinations.push(dest);
     return dest.stream;
   }
 

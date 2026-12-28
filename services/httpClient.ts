@@ -38,9 +38,10 @@ export interface RequestOptions extends RequestInit {
 
 function combineAbortSignal(parent: AbortSignal | null | undefined, timeoutMs: number) {
   const controller = new AbortController();
+  if (parent?.aborted) controller.abort(parent.reason);
   const timer = window.setTimeout(() => controller.abort(new DOMException('Request timed out', 'TimeoutError')), timeoutMs);
   const abort = () => controller.abort(parent?.reason);
-  parent?.addEventListener('abort', abort, { once: true });
+  if (!parent?.aborted) parent?.addEventListener('abort', abort, { once: true });
   return {
     signal: controller.signal,
     cleanup: () => {
@@ -48,6 +49,24 @@ function combineAbortSignal(parent: AbortSignal | null | undefined, timeoutMs: n
       parent?.removeEventListener('abort', abort);
     },
   };
+}
+
+function waitForRetryDelay(ms: number, signal?: AbortSignal | null): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason ?? new DOMException('The operation was aborted.', 'AbortError'));
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      window.clearTimeout(timer);
+      reject(signal?.reason ?? new DOMException('The operation was aborted.', 'AbortError'));
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
 }
 
 async function parseError(response: Response): Promise<APIError> {
@@ -87,7 +106,7 @@ export async function requestJSON<T>(url: string, options: RequestOptions = {}):
       lastError = error;
       const retryable = error instanceof APIError ? error.retryable : !(error instanceof DOMException && error.name === 'AbortError');
       if (attempt + 1 >= attempts || !retryable || options.signal?.aborted) throw error;
-      await new Promise(resolve => window.setTimeout(resolve, 250 * (attempt + 1)));
+      await waitForRetryDelay(250 * (attempt + 1), options.signal);
     } finally {
       cleanup();
     }

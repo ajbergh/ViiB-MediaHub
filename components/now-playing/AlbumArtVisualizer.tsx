@@ -361,7 +361,8 @@ export const AlbumArtVisualizer: React.FC<AlbumArtVisualizerProps> = ({
         }
         
         const draw = (timestamp: number) => {
-            animationRef.current = requestAnimationFrame(draw);
+            const keepRunning = isActive || opacityRef.current > 0 || fadingOutRef.current || fadingInRef.current;
+            animationRef.current = keepRunning ? requestAnimationFrame(draw) : 0;
             
             const width = canvas.clientWidth;
             const height = canvas.clientHeight;

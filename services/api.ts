@@ -90,8 +90,20 @@ interface ApiError {
  */
 async function handleResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
-    const error: ApiError = await response.json().catch(() => ({ error: 'Unknown error' }));
-    const apiError = new Error(error.error || `HTTP ${response.status}`) as Error & { status: number };
+    let message = `HTTP ${response.status}`;
+    const text = await response.text().catch(() => '');
+    if (text.trim()) {
+      try {
+        const body = JSON.parse(text) as { error?: string | { message?: string }; message?: string };
+        if (typeof body?.error === 'string') message = body.error;
+        else if (body?.error && typeof body.error === 'object' && typeof body.error.message === 'string') message = body.error.message;
+        else if (typeof body?.message === 'string') message = body.message;
+        else message = text.trim();
+      } catch {
+        message = text.trim();
+      }
+    }
+    const apiError = new Error(message) as Error & { status: number };
     apiError.status = response.status;
     throw apiError;
   }
@@ -209,28 +221,38 @@ async function startEnrichmentStream(
   const eventSource = new EventSource(await getEventStreamURL(path));
 
   eventSource.onmessage = (event) => {
+    let progress: EnrichmentProgress | null = null;
     try {
-      const progress = JSON.parse(event.data) as EnrichmentProgress;
+      const parsed = JSON.parse(event.data) as unknown;
+      if (!parsed || typeof parsed !== 'object') return;
+      progress = parsed as EnrichmentProgress;
+    } catch (error) {
+      console.error('Failed to parse enrichment progress:', error);
+      return;
+    }
+    try {
       onProgress(progress);
+    } finally {
       if (progress.status === 'complete' || progress.status === 'error') {
         eventSource.close();
       }
-    } catch (error) {
-      console.error('Failed to parse enrichment progress:', error);
     }
   };
 
   eventSource.onerror = () => {
-    onProgress({
-      status: 'error',
-      message: 'Connection lost',
-      error: 'SSE connection failed',
-      totalSongs: 0,
-      processedSongs: 0,
-      currentBatch: 0,
-      totalBatches: 0,
-    });
-    eventSource.close();
+    try {
+      onProgress({
+        status: 'error',
+        message: 'Connection lost',
+        error: 'SSE connection failed',
+        totalSongs: 0,
+        processedSongs: 0,
+        currentBatch: 0,
+        totalBatches: 0,
+      });
+    } finally {
+      eventSource.close();
+    }
   };
 
   return eventSource;
@@ -313,7 +335,11 @@ export const api = {
 
   async normalizeGenres(): Promise<{ normalized: number; errors: number }> {
     const response = await fetch(`${API_BASE}/genres/normalize`, { method: 'POST' });
-    return handleResponse(response);
+    const result = await handleResponse<{ songsUpdated?: number; normalized?: number; errors?: number }>(response);
+    return {
+      normalized: result.songsUpdated ?? result.normalized ?? 0,
+      errors: result.errors ?? 0,
+    };
   },
 
   async clearSongs(): Promise<void> {
@@ -1342,10 +1368,14 @@ export const api = {
           throw new Error(`HTTP ${response.status}`);
         }
         const reader = response.body?.getReader();
-        if (!reader) return;
+        if (!reader) {
+          onError('Streaming response body is unavailable');
+          return;
+        }
 
         const decoder = new TextDecoder();
         let buffer = '';
+        let terminal = false;
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
@@ -1359,9 +1389,13 @@ export const api = {
             try {
               const data = JSON.parse(line.slice(6)) as EnrichmentProgress;
               if (data.status === 'complete') {
+                terminal = true;
                 onComplete(data);
+                break;
               } else if (data.status === 'error') {
+                terminal = true;
                 onError(data.error || data.message);
+                break;
               } else {
                 onProgress(data);
               }
@@ -1369,6 +1403,10 @@ export const api = {
               console.error('Failed to parse SSE data:', error);
             }
           }
+          if (terminal) break;
+        }
+        if (!terminal) {
+          onError('Enrichment stream ended before completion');
         }
       } catch (error) {
         if ((error as Error).name !== 'AbortError') {

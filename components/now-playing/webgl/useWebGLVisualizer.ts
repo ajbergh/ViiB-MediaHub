@@ -31,6 +31,8 @@ interface UseWebGLVisualizerOptions extends WebGLVisualizerOptions {
     onFallback?: () => void;
     /** Callback when fade transition completes */
     onFadeComplete?: (visible: boolean) => void;
+    /** Whether the visualizer hook should own a renderer at all */
+    enabled?: boolean;
 }
 
 interface UseWebGLVisualizerResult {
@@ -53,7 +55,8 @@ export function useWebGLVisualizer(options: UseWebGLVisualizerOptions): UseWebGL
         enableBloom,
         bloomIntensity,
         onFallback,
-        onFadeComplete
+        onFadeComplete,
+        enabled = true
     } = options;
     
     const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -121,7 +124,7 @@ export function useWebGLVisualizer(options: UseWebGLVisualizerOptions): UseWebGL
      */
     useEffect(() => {
         const canvas = canvasRef.current;
-        if (!canvas) return;
+        if (!canvas || !enabled) return;
 
         // WKWebView WebGL failures take down the native Wails window rather
         // than merely this React tree. Use the Canvas renderer on macOS Wails.
@@ -149,6 +152,7 @@ export function useWebGLVisualizer(options: UseWebGLVisualizerOptions): UseWebGL
         });
         
         if (!renderer.init(canvas)) {
+            renderer.dispose();
             setIsSupported(false);
             setError(new Error('WebGL initialization failed'));
             onFallback?.();
@@ -175,11 +179,12 @@ export function useWebGLVisualizer(options: UseWebGLVisualizerOptions): UseWebGL
             resizeObserver.disconnect();
             if (animationRef.current) {
                 cancelAnimationFrame(animationRef.current);
+                animationRef.current = 0;
             }
             renderer.dispose();
             rendererRef.current = null;
         };
-    }, []); // Only run on mount
+    }, [enabled]);
     
     /**
      * Update renderer options when they change
@@ -216,41 +221,45 @@ export function useWebGLVisualizer(options: UseWebGLVisualizerOptions): UseWebGL
      * Animation loop
      */
     useEffect(() => {
-        if (!isSupported || !rendererRef.current) return;
-        
+        if (!enabled || !isSupported || !rendererRef.current) return;
+        const active = isActive && mode !== 'OFF' && mode !== 'MILKDROP';
+        if (!active && opacityRef.current <= 0 && !fadingOutRef.current) return;
+
         const renderer = rendererRef.current;
-        
+
         const draw = (timestamp: number) => {
-            animationRef.current = requestAnimationFrame(draw);
-            
-            // Update fade
-            updateOpacity(timestamp);
-            
-            // Only render if active and visible mode
-            if (!isActive || mode === 'OFF' || mode === 'MILKDROP') {
-                return;
+            animationRef.current = 0;
+            const fading = fadingInRef.current || fadingOutRef.current;
+            if (fading) {
+                updateOpacity(timestamp);
             }
-            
-            // Get audio data
-            const analyser = audioEngine.getAnalyser();
-            if (analyser) {
-                analyser.getByteFrequencyData(frequencyData.current);
-                analyser.getByteTimeDomainData(waveformData.current);
-                renderer.setAudioData(frequencyData.current, waveformData.current);
+
+            if (active) {
+                // Get audio data
+                const analyser = audioEngine.getAnalyser();
+                if (analyser) {
+                    analyser.getByteFrequencyData(frequencyData.current);
+                    analyser.getByteTimeDomainData(waveformData.current);
+                    renderer.setAudioData(frequencyData.current, waveformData.current);
+                }
+                renderer.render(mode, timestamp);
             }
-            
-            // Render frame
-            renderer.render(mode, timestamp);
+
+            const keepRunning = active || opacityRef.current > 0 || fadingOutRef.current || fadingInRef.current;
+            if (keepRunning) {
+                animationRef.current = requestAnimationFrame(draw);
+            }
         };
-        
+
         animationRef.current = requestAnimationFrame(draw);
-        
+
         return () => {
             if (animationRef.current) {
                 cancelAnimationFrame(animationRef.current);
+                animationRef.current = 0;
             }
         };
-    }, [mode, isActive, isSupported, updateOpacity]);
+    }, [mode, isActive, isSupported, updateOpacity, enabled]);
     
     return {
         canvasRef,

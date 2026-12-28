@@ -248,7 +248,11 @@ export const Spotify: React.FC = () => {
             if (!active || generation !== useStore.getState().spotifySessionGeneration) return;
             const connected = status.connected && !status.authRequired;
             setSpotifyConnected(connected);
-            useStore.getState().setSpotifyAccountProduct(connected ? status.product : undefined, connected && status.webApiOnly);
+            if (status.authRequired) {
+                useStore.getState().markSpotifyAuthRequired();
+            } else {
+                useStore.getState().setSpotifyAccountProduct(connected ? status.product : undefined, connected && status.webApiOnly);
+            }
         }).catch(() => {if(active && generation === useStore.getState().spotifySessionGeneration) setSpotifyConnected(false);}).finally(() => {if(active) setIsRestoringSession(false);});
         return () => {active=false;};
     }, [setSpotifyConnected]);
