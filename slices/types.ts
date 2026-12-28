@@ -57,7 +57,7 @@ export interface PlayerSlice {
   streamError: StreamingError | null;
   retryCount: number;
   
-  playSong: (song: Song, context?: Song[], playbackContext?: PlaybackContext, queueIndex?: number) => Promise<void>;
+  playSong: (song: Song, context?: Song[], playbackContext?: PlaybackContext, queueIndex?: number, autoplay?: boolean) => Promise<void>;
   togglePlay: () => void;
   nextSong: () => void;
   prevSong: () => void;
@@ -222,8 +222,8 @@ export interface LibrarySlice {
   updateSongMetadata: (songId: string, patch: Partial<Song>) => Promise<void>;
   updateAlbumMetadata: (songIds: string[], patch: AlbumMetadataPatch) => Promise<{ album: string; artist: string }>;
   
-  fetchArtistMetadata: (artistName: string) => Promise<void>;
-  fetchAlbumMetadata: (albumName: string, artistName: string) => Promise<void>;
+  fetchArtistMetadata: (artistName: string) => Promise<boolean>;
+  fetchAlbumMetadata: (albumName: string, artistName: string) => Promise<boolean>;
   clearAlbumMetadata: (albumKey: string) => void;
   
   setScanning: (isScanning: boolean) => void;

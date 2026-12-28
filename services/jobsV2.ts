@@ -8,7 +8,7 @@ import { getEventStreamURL } from './eventStreamURL';
 const JOBS_BASE = '/api/v2/jobs';
 
 export type JobStatus = 'queued' | 'running' | 'paused' | 'succeeded' | 'failed' | 'canceling' | 'canceled' | 'interrupted';
-export type JobType = 'full_scan' | 'quick_scan' | 'refresh_genre_stats' | 'analyze_tracks' | 'stem_library_scan' | 'stem_registry_refresh' | 'stem_package_link';
+export type JobType = 'full_scan' | 'quick_scan' | 'refresh_genre_stats' | 'analyze_tracks' | 'stem_registry_refresh' | 'stem_package_link';
 
 /** Which tracks an analysis job covers. Recorded in the job's parameters so a
  * resumed job re-expands the identical selection. */
@@ -138,8 +138,21 @@ export const jobsV2 = {
   subscribe(onJobs: (jobs: OperationJob[]) => void): () => void {
     let source: EventSource | null = null;
     let disposed = false;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let retryDelay = 1000;
 
-    void (async () => {
+    const scheduleReconnect = () => {
+      if (disposed || retryTimer) return;
+      const delay = retryDelay;
+      retryDelay = Math.min(30_000, retryDelay * 2);
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        void connect();
+      }, delay);
+    };
+
+    const connect = async () => {
+      if (disposed) return;
       try {
         const nextSource = new EventSource(await getEventStreamURL(`${JOBS_BASE}/events`));
         if (disposed) {
@@ -147,7 +160,8 @@ export const jobsV2 = {
           return;
         }
         source = nextSource;
-        source.addEventListener('jobs', event => {
+        nextSource.addEventListener('jobs', event => {
+          retryDelay = 1000;
           try {
             const payload = JSON.parse((event as MessageEvent).data) as { jobs: OperationJob[] };
             onJobs(payload.jobs);
@@ -155,14 +169,27 @@ export const jobsV2 = {
             console.warn('Unable to parse jobs event:', error);
           }
         });
+        nextSource.onerror = () => {
+          nextSource.close();
+          if (source === nextSource) source = null;
+          scheduleReconnect();
+        };
       } catch (error) {
         if (!disposed) console.warn('Unable to open jobs event stream:', error);
+        scheduleReconnect();
       }
-    })();
+    };
+
+    void connect();
 
     return () => {
       disposed = true;
+      if (retryTimer) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
       source?.close();
+      source = null;
     };
   },
 };

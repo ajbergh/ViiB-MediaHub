@@ -30,6 +30,11 @@ declare module 'butterchurn' {
     connectAudio(audioNode: AudioNode): void;
 
     /**
+     * Disconnect an audio node previously connected for visualization.
+     */
+    disconnectAudio(audioNode: AudioNode): void;
+
+    /**
      * Load a preset for visualization
      * @param preset The preset object to load
      * @param blendTime Seconds to blend/transition to the new preset (0 = instant)

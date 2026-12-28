@@ -150,7 +150,7 @@ export const createPlayerSlice: StateCreator<AppState, [], [], PlayerSlice> = (s
     // Streaming analytics
     streamingStats: { ...initialStreamingStats },
 
-    playSong: async (song, context, requestedContext = song.playbackContext || 'queue', queueIndex) => {
+    playSong: async (song, context, requestedContext = song.playbackContext || 'queue', queueIndex, autoplay = true) => {
         const playbackRequestId = ++latestPlaybackRequestId;
         set({ playbackGeneration: playbackRequestId });
         // 1. Resolve URL if missing (e.g. after page reload)
@@ -313,7 +313,7 @@ export const createPlayerSlice: StateCreator<AppState, [], [], PlayerSlice> = (s
                 currentSong: playableSong,
                 currentSongIndex: validIndex,
                 queue: finalQueue,
-                isPlaying: true,
+                isPlaying: autoplay ? true : state.isPlaying,
             };
         });
     },
@@ -370,23 +370,37 @@ export const createPlayerSlice: StateCreator<AppState, [], [], PlayerSlice> = (s
 
     removeFromQueue: (index) => {
         set({ playbackGeneration: ++latestPlaybackRequestId });
-        const { queue, currentSongIndex } = get();
+        const { queue, currentSongIndex, isPlaying } = get();
         const newQueue = [...queue];
         newQueue.splice(index, 1);
+
+        if (newQueue.length === 0) {
+            set({ queue: [], currentSongIndex: -1, currentSong: null, isPlaying: false });
+            return;
+        }
 
         let newIndex = currentSongIndex;
         if (index < currentSongIndex) {
             newIndex = Math.max(0, currentSongIndex - 1);
-        }
-        else if (index === currentSongIndex) {
+        } else if (index === currentSongIndex) {
             newIndex = index < newQueue.length ? index : Math.max(0, newQueue.length - 1);
+            const next = newQueue[newIndex];
+            const needsResolution = Boolean(next.spotifyId && (!next.url || next.isStreaming))
+                || Boolean(!managedObjectUrls.owns(next.url) && next.fileHandle);
+            if (needsResolution || isPlaying) {
+                // playSong resolves streaming/blob URLs; keep a paused player paused.
+                set({ queue: newQueue, currentSongIndex: newIndex, currentSong: next });
+                void get().playSong(next, newQueue, next.playbackContext, newIndex, isPlaying)
+                    .catch(error => console.error('Failed to resolve replacement queue track:', error));
+                return;
+            }
         }
 
         set({
             queue: newQueue,
             currentSongIndex: newIndex,
-            currentSong: newQueue.length > 0 ? newQueue[newIndex] : null,
-            isPlaying: newQueue.length > 0 ? get().isPlaying : false
+            currentSong: newQueue[newIndex],
+            isPlaying
         });
     },
 
@@ -773,7 +787,11 @@ export const createPlayerSlice: StateCreator<AppState, [], [], PlayerSlice> = (s
         // Wait before retrying
         await new Promise(resolve => setTimeout(resolve, delay));
         
-        if (get().playbackGeneration !== playbackGeneration || !get().isPlaying) return;
+        if (get().playbackGeneration !== playbackGeneration) return;
+        if (!get().isPlaying) {
+            if (get().isBuffering) set({ isBuffering: false });
+            return;
+        }
         // Retry playback
         try {
             await playSong(currentSong, queue, currentSong.playbackContext || 'queue', currentSongIndex);
@@ -788,7 +806,7 @@ export const createPlayerSlice: StateCreator<AppState, [], [], PlayerSlice> = (s
     // Streaming analytics actions
     recordStreamEvent: (event: StreamingEvent) => {
         const { streamingStats, addLog } = get();
-        const newStats = { ...streamingStats };
+        const newStats = { ...streamingStats, errorsByType: { ...streamingStats.errorsByType } };
         
         // Log the event for debugging visibility
         const logLevel = event.type === 'error' ? 'error' : 
@@ -843,6 +861,6 @@ export const createPlayerSlice: StateCreator<AppState, [], [], PlayerSlice> = (s
     },
     
     resetStreamingStats: () => {
-        set({ streamingStats: { ...initialStreamingStats, sessionStartTime: Date.now() } });
+        set({ streamingStats: { ...initialStreamingStats, errorsByType: { ...initialStreamingStats.errorsByType }, sessionStartTime: Date.now() } });
     },
 });

@@ -69,6 +69,7 @@ export const MilkdropVisualizer: React.FC<MilkdropVisualizerProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const visualizerRef = useRef<ButterchurnVisualizer | null>(null);
+  const connectedAudioRef = useRef<AudioNode | null>(null);
   const animationRef = useRef<number>(0);
   const presetsRef = useRef<Record<string, object>>({});
   const presetKeysRef = useRef<string[]>([]);
@@ -225,6 +226,7 @@ export const MilkdropVisualizer: React.FC<MilkdropVisualizerProps> = ({
         const audioNode = audioEngine.getMasterGainNode();
         if (audioNode) {
           visualizerRef.current.connectAudio(audioNode);
+          connectedAudioRef.current = audioNode;
           console.log('[Milkdrop] Audio connected');
         } else {
           console.warn('[Milkdrop] No audio node available yet');
@@ -269,7 +271,17 @@ export const MilkdropVisualizer: React.FC<MilkdropVisualizerProps> = ({
         animationRef.current = 0;
       }
       if (visualizerRef.current) {
-        visualizerRef.current.loseGLContext?.();
+        const visualizer = visualizerRef.current;
+        const connected = connectedAudioRef.current;
+        connectedAudioRef.current = null;
+        if (connected) {
+          try { visualizer.disconnectAudio(connected); } catch (error) { console.warn('[Milkdrop] Audio disconnect failed:', error); }
+        }
+        try { visualizer.loseGLContext?.(); } catch { /* optional runtime API */ }
+        const canvas = canvasRef.current;
+        const gl = (canvas?.getContext('webgl2') || canvas?.getContext('webgl')) as
+          (WebGLRenderingContext | WebGL2RenderingContext | null);
+        gl?.getExtension('WEBGL_lose_context')?.loseContext();
         visualizerRef.current = null;
       }
       loadedPresetRef.current = null;

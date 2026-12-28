@@ -23,8 +23,10 @@ import { useStore } from '../store';
  * - F: Toggle favorite for current Milkdrop preset
  * - Escape: Close panels
  */
-export function useKeyboardNavigation() {
+export function useKeyboardNavigation(enabled = true) {
   useEffect(() => {
+    if (!enabled) return;
+    let lastNonZeroVolume = 0.8;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
       // Don't trigger shortcuts when typing in inputs
@@ -32,12 +34,17 @@ export function useKeyboardNavigation() {
       // Space on a focused button/summary/select must activate that control.
       // Anchors keep global playback (role=link is not a native button).
       if (e.key === ' ' && target.closest?.('button, summary, select')) return;
+      // Native selects own all keyboard navigation and typing shortcuts.
+      if (target.closest?.('select')) {
+        if (e.key === 'Escape') target.blur();
+        return;
+      }
       // A focused listbox or menu row keeps its own arrow navigation; Shift+Arrow
       // still reaches global track skipping from those rows.
       if (!e.shiftKey && target.closest?.('[role="listbox"], [role="menu"]')) return;
       // Leave browser shortcuts (reload, close tab, devtools) alone, but still
       // allow Ctrl/Cmd+I for song info.
-      const isSongInfoShortcut = (e.ctrlKey || e.metaKey) && (e.key === 'i' || e.key === 'I');
+      const isSongInfoShortcut = (e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'i' || e.key === 'I');
       if ((e.ctrlKey || e.metaKey || e.altKey) && !isSongInfoShortcut) return;
       if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) {
         // Allow Escape to blur inputs
@@ -76,7 +83,7 @@ export function useKeyboardNavigation() {
         case ' ':
           if (currentSong) {
             e.preventDefault();
-            togglePlay();
+            if (!e.repeat) togglePlay();
           }
           break;
         
@@ -92,19 +99,30 @@ export function useKeyboardNavigation() {
           }
           break;
 
-        case 'ArrowUp':
+        case 'ArrowUp': {
           e.preventDefault();
-          setVolume(Math.min(1, volume + 0.05));
+          const next = Math.min(1, volume + 0.05);
+          if (next > 0) lastNonZeroVolume = next;
+          setVolume(next);
           break;
+        }
 
-        case 'ArrowDown':
+        case 'ArrowDown': {
           e.preventDefault();
-          setVolume(Math.max(0, volume - 0.05));
+          const next = Math.max(0, volume - 0.05);
+          if (next > 0) lastNonZeroVolume = next;
+          setVolume(next);
           break;
+        }
 
         case 'm':
         case 'M':
-          setVolume(volume > 0 ? 0 : 0.5);
+          if (volume > 0) {
+            lastNonZeroVolume = volume;
+            setVolume(0);
+          } else {
+            setVolume(lastNonZeroVolume || 0.5);
+          }
           break;
 
         case 'q':
@@ -186,7 +204,7 @@ export function useKeyboardNavigation() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [enabled]);
 }
 
 export default useKeyboardNavigation;
