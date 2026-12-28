@@ -496,7 +496,8 @@ export const Player: React.FC = () => {
                   aria-pressed={isQueueOpen}
                   aria-expanded={isQueueOpen}
                   variant="ghost"
-                  className={`md:hidden relative overflow-visible rounded-full p-2 ${isQueueOpen ? 'text-brand bg-surface-2/60' : 'text-text-secondary hover:text-text-main'}`}
+                  active={isQueueOpen}
+                  className="md:hidden relative overflow-visible rounded-full p-2"
                 >
                   <ListMusic size={18} aria-hidden="true" />
                   {queue.length > 0 && (
@@ -514,7 +515,8 @@ export const Player: React.FC = () => {
                   aria-label={`Equalizer ${audioSettings.eqEnabled ? 'enabled' : 'disabled'}`}
                   aria-pressed={audioSettings.eqEnabled}
                   variant="ghost"
-                  className={`rounded-full p-2 ${audioSettings.eqEnabled ? 'text-brand' : 'text-text-secondary hover:text-text-main'}`}
+                  active={audioSettings.eqEnabled}
+                  className="rounded-full p-2"
                 >
                   <SlidersHorizontal size={17} />
                 </Button>
@@ -525,7 +527,8 @@ export const Player: React.FC = () => {
                   aria-pressed={isQueueOpen}
                   aria-expanded={isQueueOpen}
                   variant="ghost"
-                  className={`relative overflow-visible rounded-full p-2 ${isQueueOpen ? 'text-brand' : 'text-text-secondary hover:text-text-main'}`}
+                  active={isQueueOpen}
+                  className="relative overflow-visible rounded-full p-2"
                 >
                   <ListMusic size={18} aria-hidden="true" />
                   {queue.length > 0 && (
@@ -623,12 +626,13 @@ export const Player: React.FC = () => {
             <Button
                 onClick={toggleShuffle}
                 variant="ghost"
+                active={shuffleEnabled}
                 aria-pressed={shuffleEnabled}
-                className={`hidden md:inline-flex rounded-full p-1.5 ${shuffleEnabled ? 'text-accent-green bg-surface-2/60' : 'text-text-secondary hover:text-text-main'}`}
+                className="hidden md:inline-flex rounded-full p-1.5"
                 title={shuffleEnabled ? 'Shuffle on' : 'Shuffle off'}
                 aria-label={shuffleEnabled ? 'Shuffle on' : 'Shuffle off'}
             >
-                <Shuffle size={16} />
+                <Shuffle size={16} strokeWidth={shuffleEnabled ? 2.75 : 2} />
             </Button>
             <Button onClick={() => prevSong()} variant="ghost" className="rounded-full p-1.5 text-text-secondary hover:text-text-main" aria-label="Previous track">
                 <SkipBack size={19} className="fill-current" />
@@ -689,12 +693,15 @@ export const Player: React.FC = () => {
             <Button
                 onClick={cycleRepeatMode}
                 variant="ghost"
+                active={repeatMode !== 'off'}
                 aria-pressed={repeatMode !== 'off'}
-                className={`hidden md:inline-flex rounded-full p-1.5 ${repeatMode !== 'off' ? 'text-accent-green bg-surface-2/60' : 'text-text-secondary hover:text-text-main'}`}
+                className="hidden md:inline-flex rounded-full p-1.5"
                 title={repeatMode === 'one' ? 'Repeat one' : repeatMode === 'all' ? 'Repeat all' : 'Repeat off'}
                 aria-label={repeatMode === 'one' ? 'Repeat one' : repeatMode === 'all' ? 'Repeat all' : 'Repeat off'}
             >
-                {repeatMode === 'one' ? <Repeat1 size={16} /> : <Repeat size={16} />}
+                {repeatMode === 'one'
+                    ? <Repeat1 size={16} strokeWidth={2.75} />
+                    : <Repeat size={16} strokeWidth={repeatMode === 'all' ? 2.75 : 2} />}
             </Button>
             <Button
                 onClick={() => setQueueOpen(!isQueueOpen)}
@@ -703,7 +710,8 @@ export const Player: React.FC = () => {
                 aria-pressed={isQueueOpen}
                 aria-expanded={isQueueOpen}
                 variant="ghost"
-                className={`md:hidden relative overflow-visible rounded-full p-2 ${isQueueOpen ? 'text-accent-green bg-surface-2/60' : 'text-text-secondary hover:text-text-main'}`}
+                active={isQueueOpen}
+                className="md:hidden relative overflow-visible rounded-full p-2"
             >
                 <ListMusic size={18} aria-hidden="true" />
                 {queue.length > 0 && (
@@ -820,7 +828,8 @@ export const Player: React.FC = () => {
                 title="Sleep Timer"
                 aria-label={`Sleep Timer ${sleepTimer.timerState.mode !== 'off' ? 'active' : ''}`}
                 variant="ghost"
-                className={`rounded-full p-2 ${sleepTimer.timerState.mode !== 'off' ? 'text-accent-green bg-surface-2/60' : ''}`}
+                active={sleepTimer.timerState.mode !== 'off'}
+                className="rounded-full p-2"
             >
                 <Moon size={18} />
             </Button>
@@ -832,7 +841,8 @@ export const Player: React.FC = () => {
                 aria-label={`Equalizer ${audioSettings.eqEnabled ? 'enabled' : 'disabled'}`}
                 aria-pressed={audioSettings.eqEnabled}
                 variant="ghost"
-                className={`rounded-full p-2 ${audioSettings.eqEnabled ? 'text-accent-green bg-surface-2/60' : ''}`}
+                active={audioSettings.eqEnabled}
+                className="rounded-full p-2"
             >
                 <SlidersHorizontal size={18} />
             </Button>
@@ -851,7 +861,8 @@ export const Player: React.FC = () => {
                 aria-pressed={isQueueOpen}
                 aria-expanded={isQueueOpen}
                 variant="ghost"
-                className={`relative overflow-visible rounded-full p-2 ${isQueueOpen ? 'text-accent-green bg-surface-2/60' : ''}`}
+                active={isQueueOpen}
+                className="relative overflow-visible rounded-full p-2"
             >
                 <ListMusic size={20} aria-hidden="true" />
                 {queue.length > 0 && (

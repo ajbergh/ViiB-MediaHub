@@ -413,7 +413,9 @@ export const NowPlaying: React.FC<Props> = ({ currentTime, duration, onSeek }) =
                         <Button
                             onClick={() => setLyricsFocus(!lyricsFocus)}
                             variant="ghost"
-                            className={`rounded-full p-1.5 sm:p-2 ${lyricsFocus ? 'bg-brand/20 text-brand' : 'bg-surface-1/40 text-text-secondary'}`}
+                            active={lyricsFocus}
+                            activeClassName="bg-brand/20 text-brand ring-1 ring-brand/40 hover:bg-brand/30 hover:text-brand"
+                            className="rounded-full p-1.5 sm:p-2"
                             title={isPodcast ? (lyricsFocus ? 'Exit Transcript Focus' : 'Transcript Focus') : (lyricsFocus ? 'Exit Lyrics Focus' : 'Lyrics Focus')}
                             aria-label={isPodcast ? (lyricsFocus ? 'Exit Transcript Focus' : 'Transcript Focus') : (lyricsFocus ? 'Exit Lyrics Focus' : 'Lyrics Focus')}
                             aria-pressed={lyricsFocus}
@@ -816,7 +818,8 @@ export const NowPlaying: React.FC<Props> = ({ currentTime, duration, onSeek }) =
                             <Button 
                                 onClick={toggleEqPanel}
                                 variant="ghost"
-                                className={`rounded-full p-2 ${audioSettings.eqEnabled ? 'text-accent-green bg-surface-1/40' : 'text-text-secondary hover:text-text-main hover:bg-surface-1/40'}`}
+                                active={audioSettings.eqEnabled}
+                                className="rounded-full p-2"
                                 title="EQ"
                                 aria-label="Equalizer"
                                 aria-pressed={audioSettings.eqEnabled}
@@ -826,22 +829,26 @@ export const NowPlaying: React.FC<Props> = ({ currentTime, duration, onSeek }) =
                             <Button
                                 onClick={toggleShuffle}
                                 variant="ghost"
+                                active={shuffleEnabled}
                                 aria-pressed={shuffleEnabled}
-                                className={`rounded-full p-2 ${shuffleEnabled ? 'text-accent-green bg-surface-1/40' : 'text-text-secondary hover:text-text-main hover:bg-surface-1/40'}`}
+                                className="rounded-full p-2"
                                 aria-label={shuffleEnabled ? 'Shuffle on' : 'Shuffle off'}
                                 title={shuffleEnabled ? 'Shuffle on' : 'Shuffle off'}
                             >
-                                <Shuffle size={20} />
+                                <Shuffle size={20} strokeWidth={shuffleEnabled ? 2.75 : 2} />
                             </Button>
                             <Button
                                 onClick={cycleRepeatMode}
                                 variant="ghost"
+                                active={repeatMode !== 'off'}
                                 aria-pressed={repeatMode !== 'off'}
-                                className={`rounded-full p-2 ${repeatMode !== 'off' ? 'text-accent-green bg-surface-1/40' : 'text-text-secondary hover:text-text-main hover:bg-surface-1/40'}`}
+                                className="rounded-full p-2"
                                 aria-label={repeatMode === 'one' ? 'Repeat one' : repeatMode === 'all' ? 'Repeat all' : 'Repeat off'}
                                 title={repeatMode === 'one' ? 'Repeat one' : repeatMode === 'all' ? 'Repeat all' : 'Repeat off'}
                             >
-                                {repeatMode === 'one' ? <Repeat1 size={20} /> : <Repeat size={20} />}
+                                {repeatMode === 'one'
+                                    ? <Repeat1 size={20} strokeWidth={2.75} />
+                                    : <Repeat size={20} strokeWidth={repeatMode === 'all' ? 2.75 : 2} />}
                             </Button>
                          </div>
 
