@@ -77,7 +77,7 @@ export function useBackgroundEnrichment() {
                     return !plexBacked && !coverUrl && !state.albumMetadata[key] &&
                         !state.fetchingAlbums.has(key) && !checkedVisible.has(key);
                 });
-                if (visible) checkedVisible.add(`${visible.name}::${visible.artist}`);
+                const visibleKey = visible ? `${visible.name}::${visible.artist}` : null;
                 const album = visible ? { albumName: visible.name, artistName: visible.artist } : await api.getNextAlbumMetadata();
                 if (!current()) return;
 
@@ -88,7 +88,14 @@ export function useBackgroundEnrichment() {
                 
                 console.log(`🔄 Background enrichment: checking "${album.albumName}" by ${album.artistName}`);
                 
-                await fetchAlbumMetadata(album.albumName, album.artistName);
+                const enriched = await fetchAlbumMetadata(album.albumName, album.artistName);
+                if (enriched !== false && visibleKey) checkedVisible.add(visibleKey);
+                if (!current()) return;
+                if (enriched === false) {
+                    nextAllowed = Date.now() + 30000;
+                    schedule(30000);
+                    return;
+                }
                 
                 // Wait 5 seconds before processing next album (rate limiting)
                 nextAllowed = Date.now() + 5000;
@@ -132,6 +139,7 @@ export function useBackgroundEnrichment() {
 
         let currentIndex = 0;
         let cancelled = false;
+        const failedAttempts = new Map<string, number>();
 
         const processNextArtist = async () => {
             if (cancelled || !useStore.getState().spotifyConnected || useStore.getState().spotifySessionGeneration !== generation || currentIndex >= artistsToProcess.length) {
@@ -146,14 +154,24 @@ export function useBackgroundEnrichment() {
 
             const artist = artistsToProcess[currentIndex];
             console.log(`🔄 Background enrichment: checking artist "${artist.name}"`);
+            let enriched = true;
             try {
-                await fetchArtistMetadata(artist.name);
+                const result = await fetchArtistMetadata(artist.name);
+                if (result === false) enriched = false;
             } catch (error) {
+                enriched = false;
                 console.warn('Background artist enrichment error:', error);
             }
-            // Metadata actions may consume errors. The shared transport deadline
-            // still pauses both workers and preserves the artist for a later retry.
-            if (spotifyCooldownRemaining() === 0) currentIndex++;
+            // Metadata actions may consume errors. Retry a failed artist a bounded
+            // number of times, then move on so one bad artist cannot stall the queue.
+            if (enriched) {
+                failedAttempts.delete(artist.name);
+                if (spotifyCooldownRemaining() === 0) currentIndex++;
+            } else if (spotifyCooldownRemaining() === 0) {
+                const attempts = (failedAttempts.get(artist.name) || 0) + 1;
+                failedAttempts.set(artist.name, attempts);
+                if (attempts >= 3) currentIndex++;
+            }
 
             if (!cancelled && useStore.getState().spotifyConnected && useStore.getState().spotifySessionGeneration === generation && currentIndex < artistsToProcess.length) {
                 artistTimerRef.current = setTimeout(processNextArtist, Math.max(10000, spotifyCooldownRemaining() + 1000));

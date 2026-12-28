@@ -95,7 +95,8 @@ export const WebGLVisualizer: React.FC<WebGLVisualizerProps> = ({
         enableBloom: true,
         bloomIntensity: 1.2,
         onFallback: handleFallback,
-        onFadeComplete
+        onFadeComplete,
+        enabled: !useFallback && !forceCanvas2D
     });
     
     // Use Canvas 2D fallback if WebGL not supported or forced

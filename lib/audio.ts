@@ -31,8 +31,15 @@ class AudioEngine {
   
   // Track connected sources and their individual gain nodes (for crossfading)
   private sources: Map<HTMLAudioElement, { source: MediaElementAudioSourceNode, inputGain: GainNode }> = new Map();
+  // A media element can only ever have one MediaElementAudioSourceNode. Keep it
+  // cached so StrictMode unmount/remount can reconnect instead of recreating.
+  private knownSources = new WeakMap<HTMLAudioElement, { source: MediaElementAudioSourceNode, inputGain: GainNode }>();
 
   private cleanupTimers = new Map<HTMLAudioElement, ReturnType<typeof setTimeout>>();
+  private pendingVolume: number | null = null;
+  private pendingNormalizationGain: number | null = null;
+  private pendingEqBands: number[] | null = null;
+  private pendingOutputDevice: string | null = null;
 
   cancelCleanup(element: HTMLAudioElement) {
     const timer = this.cleanupTimers.get(element);
@@ -88,6 +95,12 @@ class AudioEngine {
 
     // 4. Link Master to Dest
     this.masterGain.connect(this.context.destination);
+
+    // Apply any settings that were supplied before the graph existed.
+    if (this.pendingVolume !== null) this.setVolume(this.pendingVolume);
+    if (this.pendingNormalizationGain !== null) this.setNormalizationGain(this.pendingNormalizationGain);
+    if (this.pendingEqBands !== null) this.setEqBands(this.pendingEqBands);
+    if (this.pendingOutputDevice !== null) void this.setOutputDevice(this.pendingOutputDevice);
   }
 
   // Register audio element to the graph
@@ -95,22 +108,35 @@ class AudioEngine {
       if (!this.context) this.init();
       if (this.sources.has(element)) return;
 
-      const source = this.context!.createMediaElementSource(element);
-      const inputGain = this.context!.createGain();
-      
-      source.connect(inputGain);
-      
-      // Connect to start of EQ chain
-      if (this.eqNodes.length > 0) {
-          inputGain.connect(this.eqNodes[0]);
-      } else {
-          inputGain.connect(this.analyser!);
+      let entry = this.knownSources.get(element);
+      if (!entry) {
+          const source = this.context!.createMediaElementSource(element);
+          const inputGain = this.context!.createGain();
+          entry = { source, inputGain };
+          this.knownSources.set(element, entry);
       }
 
-      this.sources.set(element, { source, inputGain });
+      entry.source.connect(entry.inputGain);
+      if (this.eqNodes.length > 0) {
+          entry.inputGain.connect(this.eqNodes[0]);
+      } else {
+          entry.inputGain.connect(this.analyser!);
+      }
+
+      this.sources.set(element, entry);
+  }
+
+  unregister(element: HTMLAudioElement) {
+    this.cancelCleanup(element);
+    const entry = this.sources.get(element);
+    if (!entry) return;
+    try { entry.source.disconnect(); } catch { /* already disconnected */ }
+    try { entry.inputGain.disconnect(); } catch { /* already disconnected */ }
+    this.sources.delete(element);
   }
 
   setVolume(vol: number) {
+      this.pendingVolume = vol;
       if (this.masterGain && this.context) {
           try {
             this.masterGain.gain.cancelScheduledValues(this.context.currentTime);
@@ -122,6 +148,7 @@ class AudioEngine {
   }
 
   setNormalizationGain(linearGain: number) {
+    this.pendingNormalizationGain = linearGain;
     if (!this.normalizationGain || !this.context) return;
     const safeGain = Number.isFinite(linearGain) ? Math.max(0.05, Math.min(4, linearGain)) : 1;
     this.normalizationGain.gain.cancelScheduledValues(this.context.currentTime);
@@ -129,6 +156,7 @@ class AudioEngine {
   }
 
   setEqBands(gains: number[]) {
+    this.pendingEqBands = gains.slice();
     if (!this.context || this.eqNodes.length === 0) return;
     const now = this.context.currentTime;
 
@@ -139,6 +167,19 @@ class AudioEngine {
         node.gain.setTargetAtTime(gainValue, now, 0.1);
       }
     });
+  }
+
+  async setOutputDevice(deviceId: string): Promise<boolean> {
+    this.pendingOutputDevice = deviceId;
+    const ctx = this.context as (AudioContext & { setSinkId?: (id: string) => Promise<void> }) | null;
+    if (!ctx || typeof ctx.setSinkId !== 'function') return false;
+    try {
+      await ctx.setSinkId(deviceId || '');
+      return true;
+    } catch (error) {
+      console.warn('[AudioEngine] Failed to route output device', error);
+      return false;
+    }
   }
 
   resume() {

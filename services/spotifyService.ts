@@ -327,7 +327,8 @@ export const SpotifyService = {
                     await res.json().catch(() => ({}))
                 );
             } catch (error) {
-                if (error instanceof SpotifyAuthError || error instanceof SpotifyRateLimitError || error instanceof SpotifyApiError) {
+                if (error instanceof SpotifyAuthError || error instanceof SpotifyRateLimitError || error instanceof SpotifyApiError
+                    || error instanceof SpotifySessionChangedError || (error as { name?: string })?.name === 'AbortError') {
                     throw error;
                 }
                 throw new SpotifyNetworkError('Network error fetching user profile', error);
@@ -374,6 +375,9 @@ export const SpotifyService = {
                 };
 
             } catch (error) {
+                if (error instanceof SpotifySessionChangedError || (error as { name?: string })?.name === 'AbortError') {
+                    throw error;
+                }
                 if (error instanceof SpotifyAuthError || error instanceof SpotifyRateLimitError || error instanceof SpotifyApiError) {
                     store.addLog('error', `Spotify Artist Search Error: ${artistName}`, error);
                     throw error;
@@ -445,6 +449,9 @@ export const SpotifyService = {
                 };
 
             } catch (error) {
+                if (error instanceof SpotifySessionChangedError || (error as { name?: string })?.name === 'AbortError') {
+                    throw error;
+                }
                 if (error instanceof SpotifyAuthError || error instanceof SpotifyRateLimitError || error instanceof SpotifyApiError) {
                     store.addLog('error', `Spotify Album Search Error: ${albumName}`, error);
                     throw error;

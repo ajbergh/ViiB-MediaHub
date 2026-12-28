@@ -48,7 +48,25 @@ export interface SleepTimerState {
  *  - getRemainingTime(): number | null - Remaining seconds for time-based timer
  */
 export function useSleepTimer() {
-    const { isPlaying, volume, setVolume, currentSong, showToast } = useStore();
+    const isPlaying = useStore(state => state.isPlaying);
+    const volume = useStore(state => state.volume);
+    const setVolume = useStore(state => state.setVolume);
+    const currentSong = useStore(state => state.currentSong);
+    const showToast = useStore(state => state.showToast);
+    const restoreTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const pendingRestoreVolumeRef = useRef<number | null>(null);
+
+    const consumePendingRestore = useCallback((): number | null => {
+        const pending = pendingRestoreVolumeRef.current;
+        if (pending === null) return null;
+        pendingRestoreVolumeRef.current = null;
+        if (restoreTimeoutRef.current) {
+            clearTimeout(restoreTimeoutRef.current);
+            restoreTimeoutRef.current = null;
+        }
+        setVolume(pending);
+        return pending;
+    }, [setVolume]);
     const [timerState, setTimerState] = useState<SleepTimerState>({
         mode: 'off',
         endTime: null,
@@ -64,6 +82,12 @@ export function useSleepTimer() {
         return Math.ceil(remaining / 1000);
     }, [timerState.mode, timerState.endTime]);
 
+    const preFadeVolume = () => {
+        const restored = consumePendingRestore();
+        if (restored !== null) return restored;
+        return timerState.fadeStarted && timerState.originalVolume !== null ? timerState.originalVolume : volume;
+    };
+
     // Set timer by minutes
     const setTimer = useCallback((minutes: number) => {
         const endTime = Date.now() + minutes * 60 * 1000;
@@ -72,14 +96,14 @@ export function useSleepTimer() {
             endTime,
             songsRemaining: null,
             fadeStarted: false,
-            originalVolume: volume
+            originalVolume: preFadeVolume()
         });
         showToast({ 
             type: 'info', 
             message: `Sleep timer set for ${minutes} minutes`,
             duration: 3000
         });
-    }, [volume, showToast]);
+    }, [volume, showToast, timerState.fadeStarted, timerState.originalVolume, consumePendingRestore]);
 
     // Set timer by song count
     const setTimerBySongs = useCallback((count: number) => {
@@ -89,14 +113,14 @@ export function useSleepTimer() {
             endTime: null,
             songsRemaining: count,
             fadeStarted: false,
-            originalVolume: volume
+            originalVolume: preFadeVolume()
         });
         showToast({ 
             type: 'info', 
             message: `Sleep timer set for ${count} more ${unit}${count > 1 ? 's' : ''}`,
             duration: 3000
         });
-    }, [volume, currentSong?.source, showToast]);
+    }, [volume, currentSong?.source, showToast, timerState.fadeStarted, timerState.originalVolume, consumePendingRestore]);
 
     // Set timer to end of current song
     const setTimerEndOfSong = useCallback(() => {
@@ -106,14 +130,14 @@ export function useSleepTimer() {
             endTime: null,
             songsRemaining: 1,
             fadeStarted: false,
-            originalVolume: volume
+            originalVolume: preFadeVolume()
         });
         showToast({ 
             type: 'info', 
             message: `Playback will stop at the end of this ${unit}`,
             duration: 3000
         });
-    }, [volume, currentSong?.source, showToast]);
+    }, [volume, currentSong?.source, showToast, timerState.fadeStarted, timerState.originalVolume, consumePendingRestore]);
 
     // Cancel timer
     const cancelTimer = useCallback(() => {
@@ -196,7 +220,13 @@ export function useSleepTimer() {
                 }
                 // Restore original volume for next play
                 if (originalVolume !== null) {
-                    setTimeout(() => setVolume(originalVolume), 500);
+                    consumePendingRestore();
+                    pendingRestoreVolumeRef.current = originalVolume;
+                    restoreTimeoutRef.current = setTimeout(() => {
+                        restoreTimeoutRef.current = null;
+                        pendingRestoreVolumeRef.current = null;
+                        setVolume(originalVolume);
+                    }, 500);
                 }
                 setTimerState({
                     mode: 'off',
@@ -215,6 +245,17 @@ export function useSleepTimer() {
 
         return () => clearInterval(interval);
     }, [timerState.mode, timerState.endTime, timerState.originalVolume, isPlaying, setVolume, showToast]);
+
+    useEffect(() => () => {
+        if (restoreTimeoutRef.current) {
+            clearTimeout(restoreTimeoutRef.current);
+            restoreTimeoutRef.current = null;
+        }
+        if (pendingRestoreVolumeRef.current !== null) {
+            setVolume(pendingRestoreVolumeRef.current);
+            pendingRestoreVolumeRef.current = null;
+        }
+    }, [setVolume]);
 
     return {
         timerState,

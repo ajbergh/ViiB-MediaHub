@@ -97,12 +97,13 @@ export class AudioTextureManager {
         const waveStep = Math.floor(waveformData.length / this.textureWidth);
         
         let bassSum = 0, midSum = 0, trebleSum = 0, overallSum = 0;
+        let bassCount = 0, midCount = 0, trebleCount = 0;
         const bassEnd = 30;
         const midEnd = 150;
         const trebleEnd = Math.min(300, frequencyData.length);
-        
+
+        // Downsample for texture upload.
         for (let i = 0; i < this.textureWidth; i++) {
-            // Average nearby samples for smoother texture
             let freqSum = 0;
             for (let j = 0; j < freqStep; j++) {
                 const idx = i * freqStep + j;
@@ -111,7 +112,7 @@ export class AudioTextureManager {
                 }
             }
             this.frequencyData[i] = Math.round(freqSum / freqStep);
-            
+
             let waveSum = 0;
             for (let j = 0; j < waveStep; j++) {
                 const idx = i * waveStep + j;
@@ -120,25 +121,30 @@ export class AudioTextureManager {
                 }
             }
             this.waveformData[i] = Math.round(waveSum / waveStep);
-            
-            // Calculate energy bands using original data indices
-            const origIdx = i * freqStep;
-            if (origIdx < bassEnd) {
-                bassSum += frequencyData[origIdx] || 0;
-            } else if (origIdx < midEnd) {
-                midSum += frequencyData[origIdx] || 0;
-            } else if (origIdx < trebleEnd) {
-                trebleSum += frequencyData[origIdx] || 0;
-            }
-            overallSum += frequencyData[origIdx] || 0;
         }
-        
+
+        // Average every bin in each band so energy reflects the full spectrum.
+        for (let i = 0; i < frequencyData.length; i++) {
+            const value = frequencyData[i] || 0;
+            overallSum += value;
+            if (i < bassEnd) {
+                bassSum += value;
+                bassCount++;
+            } else if (i < midEnd) {
+                midSum += value;
+                midCount++;
+            } else if (i < trebleEnd) {
+                trebleSum += value;
+                trebleCount++;
+            }
+        }
+
         // Normalize energy values
         this.energy = {
-            bass: (bassSum / bassEnd) / 255,
-            mid: (midSum / (midEnd - 30)) / 255,
-            treble: (trebleSum / (trebleEnd - midEnd)) / 255,
-            overall: (overallSum / this.textureWidth) / 255
+            bass: bassCount > 0 ? (bassSum / bassCount) / 255 : 0,
+            mid: midCount > 0 ? (midSum / midCount) / 255 : 0,
+            treble: trebleCount > 0 ? (trebleSum / trebleCount) / 255 : 0,
+            overall: frequencyData.length > 0 ? (overallSum / frequencyData.length) / 255 : 0
         };
         
         // Upload to GPU

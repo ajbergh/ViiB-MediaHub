@@ -21,8 +21,13 @@ export const SpotifyAccountNotice: React.FC = () => {
         try {
             const status = await api.getSpotifyAuthStatus(true);
             if (generation === useStore.getState().spotifySessionGeneration) {
-                const connected = status.connected && !status.authRequired;
-                useStore.getState().setSpotifyAccountProduct(connected ? status.product : undefined, connected && status.webApiOnly);
+                if (status.authRequired) {
+                    useStore.getState().markSpotifyAuthRequired();
+                } else {
+                    const connected = status.connected && !status.authRequired;
+                    if (!connected) useStore.getState().setSpotifyConnected(false);
+                    useStore.getState().setSpotifyAccountProduct(connected ? status.product : undefined, connected && status.webApiOnly);
+                }
             }
         } finally { setBusy(false); }
     };
