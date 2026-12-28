@@ -20,7 +20,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Virtuoso, VirtuosoHandle } from 'react-virtuoso';
 import { useStore, useAlbumCovers } from '../store';
 import { X, Trash2, GripVertical, Play, LocateFixed } from 'lucide-react';
-import { generateGradient, formatTime, coverBackground } from '../utils';
+import { generateGradient, formatTime, coverBackground, pluralize } from '../utils';
 import { ContextMenuType, Song } from '../types';
 import { EmptyQueue } from './EmptyState';
 import { VIIB } from './ui/tokens';
@@ -132,6 +132,7 @@ export const Queue: React.FC = () => {
   const reorderQueue = useStore((state) => state.reorderQueue);
   const playQueueItem = useStore((state) => state.playQueueItem);
   const clearQueue = useStore((state) => state.clearQueue);
+  const showConfirmDialog = useStore((state) => state.showConfirmDialog);
   const openContextMenu = useStore((state) => state.openContextMenu);
 
   const albumCovers = useAlbumCovers();
@@ -222,7 +223,7 @@ export const Queue: React.FC = () => {
         <div className="flex items-center gap-2.5">
           <h2 className="text-base font-bold text-text-main tracking-tight">Queue</h2>
           <span className="text-xs font-medium text-text-secondary bg-surface-3 px-2 py-0.5 rounded-full">
-            {queue.length} {queue.length === 1 ? 'track' : 'tracks'}
+            {pluralize(queue.length, 'track')}
           </span>
         </div>
         <div className="flex items-center gap-1.5">
@@ -238,7 +239,13 @@ export const Queue: React.FC = () => {
           )}
           {queue.length > 0 && (
             <button
-              onClick={clearQueue}
+              onClick={() => showConfirmDialog({
+                title: 'Clear queue?',
+                message: 'This removes all tracks after the currently playing track. The current track stays in the queue.',
+                confirmLabel: 'Clear queue',
+                variant: 'danger',
+                onConfirm: clearQueue,
+              })}
               className="min-w-[32px] min-h-[32px] inline-flex items-center justify-center text-xs font-semibold text-text-secondary hover:text-text-main px-2.5 py-1 rounded hover:bg-surface-hover transition-colors"
             >
               Clear

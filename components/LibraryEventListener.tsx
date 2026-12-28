@@ -78,12 +78,10 @@ const LibraryEventListener = () => {
             setScanProgress(payload.message);
             break;
           case 'scan_complete': {
+            setScanning(false);
+            setScanProgress('');
             const sync = syncNow(true);
-            void sync.then(() => {
-              if (disposed) return;
-              setScanning(false);
-              setScanProgress('');
-            });
+            void sync.catch(error => console.warn('Post-scan sync failed:', error));
             break;
           }
           case 'library_updated':

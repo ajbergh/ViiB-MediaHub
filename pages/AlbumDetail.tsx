@@ -11,7 +11,7 @@ import React, { useMemo, useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { useStore, useAlbumCovers } from '../store';
 import { Play, Pause, Clock, ArrowLeft, Disc, Download, MoreHorizontal, ExternalLink, ChevronDown, ChevronUp, RefreshCw, Pencil } from 'lucide-react';
-import { formatTime, generateGradient } from '../utils';
+import { formatTime, generateGradient, pluralize, formatLongDuration } from '../utils';
 import { ContextMenuType, Song } from '../types';
 import { Virtuoso, Components } from 'react-virtuoso';
 import api from '../services/api';
@@ -42,8 +42,7 @@ const AlbumHeader: React.FC<{ context?: any }> = ({ context }) => {
         year,
         originalYear,
         albumSongs,
-        durationHours,
-        durationMin,
+        totalDuration,
         playSong,
         togglePlay,
         isAlbumPlaying,
@@ -91,7 +90,7 @@ const AlbumHeader: React.FC<{ context?: any }> = ({ context }) => {
                 <div className="flex flex-col gap-2 z-10 w-full min-w-0">
                     <div className="flex items-center gap-2">
                         <span className="text-xs font-bold uppercase tracking-wider text-white">Album</span>
-                        {metadata && <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded text-white font-medium">Enhanced</span>}
+                        {metadata && <span title="Metadata enhanced from Spotify or Plex cache" className="text-[10px] bg-white/20 px-2 py-0.5 rounded text-white font-medium">Enhanced</span>}
                     </div>
 
                     <h1
@@ -129,7 +128,7 @@ const AlbumHeader: React.FC<{ context?: any }> = ({ context }) => {
                           )}
                         </span>
                         <span className="w-1 h-1 bg-white rounded-full mx-1"></span>
-                        <span>{albumSongs.length} songs, <span className="text-text-subtle">{durationHours > 0 ? `${durationHours} hr ` : ''}{durationMin} min</span></span>
+                        <span>{pluralize(albumSongs.length, 'song')}, <span className="text-text-subtle">{formatLongDuration(totalDuration)}</span></span>
 
                         {metadata?.genre && (
                             <>
@@ -380,8 +379,7 @@ export const AlbumDetail: React.FC = () => {
         year,
         originalYear,
         albumSongs,
-        durationHours,
-        durationMin,
+        totalDuration,
         playSong,
         togglePlay,
         isAlbumPlaying,
@@ -444,7 +442,14 @@ export const AlbumDetail: React.FC = () => {
                                 </div>
 
                                 <div className="flex flex-col min-w-0">
-                                    <span className={`text-base font-medium truncate ${isCurrent ? 'text-brand' : 'text-text-main'}`}>{song.title}</span>
+                                    <button
+                                        type="button"
+                                        onClick={(e) => { e.stopPropagation(); playSong(song, albumSongs); }}
+                                        aria-label={`Play ${song.title}`}
+                                        className={`min-w-0 truncate rounded text-left text-base font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${isCurrent ? 'text-brand' : 'text-text-main'}`}
+                                    >
+                                        {song.title}
+                                    </button>
                                     <span className="text-sm text-text-secondary group-hover:text-text-main truncate transition-all duration-200">
                                         {song.spotifyId && explicitSpotifyIds.has(song.spotifyId) && <span className="mr-2 rounded bg-surface-3 px-1 text-xs">Explicit</span>}
                                         {song.artist}

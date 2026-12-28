@@ -17,55 +17,49 @@ export const AudioOutputSettings: React.FC = () => {
     const { audioSettings, setMainOutputDevice, setHeadphoneOutputDevice } = useStore();
     const [audioDevices, setAudioDevices] = useState<MediaDeviceInfo[]>([]);
     const [isLoading, setIsLoading] = useState(true);
-    const [permissionDenied, setPermissionDenied] = useState(false);
+    const [loadError, setLoadError] = useState<string | null>(null);
+    const [refreshNonce, setRefreshNonce] = useState(0);
 
-    // Enumerate available audio output devices
+    // Enumerate available audio output devices without prompting for microphone access.
     useEffect(() => {
         const mediaDevices = navigator.mediaDevices;
         if (!mediaDevices?.enumerateDevices) {
             setAudioDevices([]);
-            setPermissionDenied(true);
+            setLoadError('This browser or desktop runtime cannot enumerate audio output devices.');
             setIsLoading(false);
             return;
         }
 
+        let cancelled = false;
         const loadDevices = async () => {
             try {
                 setIsLoading(true);
-                // Request permission to enumerate devices (requires user gesture in some browsers)
-                if (mediaDevices.getUserMedia) {
-                    await mediaDevices.getUserMedia({ audio: true }).then(stream => {
-                        // Stop the stream immediately - we just needed permission
-                        stream.getTracks().forEach(track => track.stop());
-                    }).catch(() => {
-                        // Permission denied or not available - still try to enumerate
-                        console.warn('Could not get audio permission, device list may be limited');
-                    });
-                }
-
-                const devices = await mediaDevices.enumerateDevices();
-                const outputDevices = devices.filter(d => d.kind === 'audiooutput');
-                setAudioDevices(outputDevices);
-                setPermissionDenied(false);
+                setLoadError(null);
+                const timeout = new Promise<never>((_, reject) => {
+                    window.setTimeout(() => reject(new Error('Timed out while loading audio devices')), 5000);
+                });
+                const devices = await Promise.race([mediaDevices.enumerateDevices(), timeout]);
+                if (cancelled) return;
+                setAudioDevices(devices.filter(d => d.kind === 'audiooutput'));
             } catch (error) {
+                if (cancelled) return;
                 console.error('Failed to enumerate audio devices:', error);
-                setPermissionDenied(true);
+                setLoadError(error instanceof Error ? error.message : 'Unable to load audio devices.');
             } finally {
-                setIsLoading(false);
+                if (!cancelled) setIsLoading(false);
             }
         };
 
-        loadDevices();
+        void loadDevices();
 
         // Listen for device changes (USB devices connected/disconnected)
-        const handleDeviceChange = () => {
-            loadDevices();
-        };
+        const handleDeviceChange = () => { void loadDevices(); };
         mediaDevices.addEventListener?.('devicechange', handleDeviceChange);
         return () => {
+            cancelled = true;
             mediaDevices.removeEventListener?.('devicechange', handleDeviceChange);
         };
-    }, []);
+    }, [refreshNonce]);
 
     // Check if selected device is still available
     const isDeviceAvailable = (deviceId: string) => {
@@ -81,21 +75,28 @@ export const AudioOutputSettings: React.FC = () => {
 
     if (isLoading) {
         return (
-            <div className="pt-4 mt-4 border-t border-surface-hover">
+            <div className="pt-4 mt-4 border-t border-surface-hover" role="status">
                 <div className="flex items-center gap-3 text-text-subtle">
                     <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                    <span>Loading audio devices...</span>
+                    <span>Loading audio devices…</span>
                 </div>
             </div>
         );
     }
 
-    if (permissionDenied) {
+    if (loadError) {
         return (
             <div className="pt-4 mt-4 border-t border-surface-hover">
-                <div className="flex items-center gap-3 text-amber-400">
+                <div className="flex flex-wrap items-center gap-3 text-warning" role="status">
                     <AlertTriangle className="w-4 h-4" aria-hidden="true" />
-                    <span className="text-sm">Audio device permission required for DJ output routing</span>
+                    <span className="text-sm">Audio output devices could not be loaded. {loadError}</span>
+                    <button
+                        type="button"
+                        onClick={() => setRefreshNonce(value => value + 1)}
+                        className="rounded-full border border-surface-border px-3 py-1 text-xs font-semibold text-text-main hover:bg-surface-hover"
+                    >
+                        Retry
+                    </button>
                 </div>
             </div>
         );
@@ -103,9 +104,18 @@ export const AudioOutputSettings: React.FC = () => {
 
     return (
         <div className="pt-4 mt-4 border-t border-surface-hover space-y-4">
-            <div className="flex items-center gap-2 text-brand">
-                <Headphones size={16} aria-hidden="true" />
-                <h3 className="text-base font-semibold text-text-main">DJ Mode Audio Output</h3>
+            <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-brand">
+                    <Headphones size={16} aria-hidden="true" />
+                    <h3 className="text-base font-semibold text-text-main">DJ Mode Audio Output</h3>
+                </div>
+                <button
+                    type="button"
+                    onClick={() => setRefreshNonce(value => value + 1)}
+                    className="rounded-full border border-surface-border px-3 py-1 text-xs font-semibold text-text-secondary hover:bg-surface-hover hover:text-text-main"
+                >
+                    Refresh devices
+                </button>
             </div>
             <p className="text-sm text-text-subtle">
                 Configure separate audio outputs for DJ Mode. Main output goes to your speakers/PA,

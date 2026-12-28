@@ -55,6 +55,9 @@ export const EqualizerPanel: React.FC = () => {
                     
                     {/* Toggle Switch */}
                     <button 
+                        type="button"
+                        aria-label={audioSettings.eqEnabled ? 'Disable equalizer' : 'Enable equalizer'}
+                        aria-pressed={audioSettings.eqEnabled}
                         onClick={() => setEqEnabled(!audioSettings.eqEnabled)}
                         className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-bold uppercase transition-all duration-300 ${
                             audioSettings.eqEnabled 
@@ -69,9 +72,11 @@ export const EqualizerPanel: React.FC = () => {
 
                 <div className="flex items-center gap-4">
                     <button 
+                        type="button"
                         onClick={handleReset}
                         className="p-2 text-text-subtle hover:text-text-main transition-colors rounded-full hover:bg-surface-3"
                         title="Reset to Flat"
+                        aria-label="Reset equalizer to Flat"
                     >
                         <RotateCcw size={18} />
                     </button>
@@ -92,6 +97,7 @@ export const EqualizerPanel: React.FC = () => {
                 <div className="mb-10 relative z-20">
                     <div className="relative group min-w-[240px]">
                         <select 
+                            aria-label="Equalizer preset"
                             value={audioSettings.activePresetId}
                             onChange={(e) => setEqPreset(e.target.value)}
                             className="w-full appearance-none bg-surface-3 hover:bg-surface-hover text-text-main py-3 pl-6 pr-10 rounded-full border border-surface-border hover:border-surface-slider outline-none cursor-pointer font-medium transition-all focus:border-brand focus:ring-1 focus:ring-accent-green/50 shadow-lg text-center"

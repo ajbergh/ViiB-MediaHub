@@ -10,7 +10,7 @@ import React, { useMemo, useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { useStore, useAlbums } from '../store';
 import { Play, ArrowLeft, User, MoreHorizontal, ExternalLink, Shuffle, Disc } from 'lucide-react';
-import { formatTime, generateGradient, coverBackground, shuffleArray } from '../utils';
+import { formatTime, generateGradient, coverBackground, shuffleArray, pluralize } from '../utils';
 import { ContextMenuType } from '../types';
 import { isPlexSourcePath, resolveAlbumArtwork } from '../lib/artwork';
 import { splitArtistNames } from '../lib/artistNames';
@@ -179,7 +179,7 @@ export const ArtistDetail: React.FC = () => {
                 <div className="flex flex-col gap-2 z-10 w-full min-w-0">
                     <div className="flex items-center gap-2">
                         <span className="text-xs font-bold uppercase tracking-wider text-white">Artist</span>
-                        {metadata && <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded text-white font-medium">Enhanced</span>}
+                        {metadata && <span title="Metadata enhanced from Spotify or Plex cache" className="text-[10px] bg-white/20 px-2 py-0.5 rounded text-white font-medium">Enhanced</span>}
                     </div>
                     <h1
                         className="text-display font-bold text-white tracking-tight leading-tight line-clamp-2 drop-shadow-lg"
@@ -188,9 +188,9 @@ export const ArtistDetail: React.FC = () => {
                         {decodedArtistName}
                     </h1>
                     <div className="flex items-center flex-wrap gap-2 text-sm text-white font-medium mt-4 shadow-black drop-shadow-md">
-                        <span>{artistSongs.length} songs</span>
+                        <span>{pluralize(artistSongs.length, 'song')}</span>
                         <span className="w-1 h-1 bg-white rounded-full mx-1"></span>
-                        <span>{artistAlbums.length} albums</span>
+                        <span>{pluralize(artistAlbums.length, 'album')}</span>
                         <span className="w-1 h-1 bg-white rounded-full mx-1"></span>
                         <span className="text-text-subtle">{durationHours > 0 ? `${durationHours} hr ${durationMin} min` : `${durationMin} min`}</span>
                     </div>
@@ -305,7 +305,7 @@ export const ArtistDetail: React.FC = () => {
                                 </div>
                                 <h4 className="font-bold truncate text-text-main mb-1">{album.name}</h4>
                                 <div className="flex justify-between items-center mt-auto">
-                                    <p className="text-sm text-text-secondary">{album.songCount} songs</p>
+                                    <p className="text-sm text-text-secondary">{pluralize(album.songCount, 'song')}</p>
                                     {albumMeta?.releaseDate && (
                                         <span className="text-[10px] text-text-subtle font-mono">{new Date(albumMeta.releaseDate).getFullYear()}</span>
                                     )}

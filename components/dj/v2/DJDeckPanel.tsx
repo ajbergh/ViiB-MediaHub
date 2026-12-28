@@ -13,7 +13,7 @@
  */
 
 import React, { useCallback, useRef, useState } from 'react';
-import { SlidersHorizontal } from 'lucide-react';
+import { Library, SlidersHorizontal } from 'lucide-react';
 import { useStore } from '../../../store';
 import type { DeckId, DeckEQ, DJLayoutMode } from '../../../slices/djMixerSlice';
 import { DeckTimeDisplay, DeckHasTrack } from './DJDeckComponents';
@@ -42,6 +42,7 @@ export interface DJDeckPanelProps {
   onDragOver: (event: React.DragEvent, deck: DeckId) => void;
   onDragLeave: (event: React.DragEvent, deck: DeckId) => void;
   onDrop: (event: React.DragEvent, deck: DeckId) => void;
+  onOpenLibrary?: () => void;
 }
 
 const DeckVinylFallback = ({ deck }: { deck: DeckId }) => (
@@ -61,7 +62,7 @@ const DeckVinylFallback = ({ deck }: { deck: DeckId }) => (
   </svg>
 );
 
-const DeckHeader = React.memo(function DeckHeader({ deck }: { deck: DeckId }) {
+const DeckHeader = React.memo(function DeckHeader({ deck, onOpenLibrary }: { deck: DeckId; onOpenLibrary?: () => void }) {
   const track = useStore(s => (deck === 'A' ? s.djDeckA : s.djDeckB).track);
   const analysisStatus = useStore(s => (deck === 'A' ? s.djDeckA : s.djDeckB).analysisStatus);
   const [inspectorOpen, setInspectorOpen] = useState(false);
@@ -86,7 +87,12 @@ const DeckHeader = React.memo(function DeckHeader({ deck }: { deck: DeckId }) {
         ) : (
           <div className='dj-deck-meta'>
             <div className='dj-deck-empty'>{`Deck ${deck} · No track loaded`}</div>
-            <div className='dj-deck-empty-sub'>Drag a track here or load from library below</div>
+            <div className='dj-deck-empty-sub'>Drag a track here or open the library to load one</div>
+            {onOpenLibrary && (
+              <button type='button' className='dj-btn dj-btn-xs mt-1' onClick={onOpenLibrary} title='Open the library (/)'>
+                <Library size={13} aria-hidden='true' /> Open library <kbd className='dj-kbd'>/</kbd>
+              </button>
+            )}
           </div>
         )}
         <div className='dj-deck-side'>
@@ -120,7 +126,7 @@ const DeckHeader = React.memo(function DeckHeader({ deck }: { deck: DeckId }) {
 });
 
 export const DJDeckPanel = React.memo(function DJDeckPanel({
-  deck, isActive, isDragOver, onTempoChange, onEQChange, onVolumeChange, onFilterChange, onNudge, onDragOver, onDragLeave, onDrop,
+  deck, isActive, isDragOver, onTempoChange, onEQChange, onVolumeChange, onFilterChange, onNudge, onDragOver, onDragLeave, onDrop, onOpenLibrary,
 }: DJDeckPanelProps) {
   const hasTrack = useStore(s => Boolean((deck === 'A' ? s.djDeckA : s.djDeckB).track));
   const layoutMode = useStore(s => s.djMixer?.djLayoutMode || 'perf');
@@ -165,7 +171,7 @@ export const DJDeckPanel = React.memo(function DJDeckPanel({
       onDragLeave={event => onDragLeave(event, deck)}
       onDrop={event => onDrop(event, deck)}
     >
-      <DeckHeader deck={deck} />
+      <DeckHeader deck={deck} onOpenLibrary={onOpenLibrary} />
       <DJDeckToolbar deck={deck} fxOpen={fxOpen} onToggleFX={handleToggleFX} />
       <DJDeckFXRack deck={deck} open={fxOpen} />
       <div className='dj-deck-performance' data-deck={deck}>

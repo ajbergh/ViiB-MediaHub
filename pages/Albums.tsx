@@ -228,14 +228,6 @@ export const Albums: React.FC = () => {
                     className="group p-3 h-full flex flex-col cursor-pointer bg-transparent hover:bg-surface-hover"
                     onClick={() => navigate(`/album/${encodeURIComponent(album.name)}/${encodeURIComponent(album.artist)}`)}
                     onContextMenu={(e) => openContextMenu(e, ContextMenuType.ALBUM, album)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        navigate(`/album/${encodeURIComponent(album.name)}/${encodeURIComponent(album.artist)}`);
-                      }
-                    }}
                   >
                     <div
                       className="w-full aspect-square rounded-md mb-3 shadow-xl flex items-center justify-center text-display font-bold text-text-main/20 relative overflow-hidden bg-surface-3"
@@ -245,7 +237,8 @@ export const Albums: React.FC = () => {
                       <Button
                         variant="primary"
                         className="absolute bottom-2 right-2 w-11 h-11 rounded-full p-0 translate-y-2 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 shadow-xl transition-all duration-200"
-                        aria-label="Open album"
+                        aria-label={`Open album ${album.name}`}
+                        onClick={(e) => { e.stopPropagation(); navigate(`/album/${encodeURIComponent(album.name)}/${encodeURIComponent(album.artist)}`); }}
                       >
                         <svg className="w-5 h-5 text-surface-0 fill-current ml-0.5" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
                       </Button>

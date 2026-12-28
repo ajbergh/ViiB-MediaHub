@@ -374,13 +374,12 @@ export const NowPlaying: React.FC<Props> = ({ currentTime, duration, onSeek }) =
                     <Button
                         onClick={handlePartyModeToggle}
                         variant="ghost"
-                        className={`rounded-full p-1.5 sm:p-2 backdrop-blur-md ${
-                            isPartyMode 
-                                ? 'text-amber-400 bg-amber-400/20 ring-1 ring-amber-400/30' 
-                                : 'text-text-secondary bg-surface-1/40 hover:text-amber-400 hover:bg-surface-1/60'
-                        }`}
+                        active={isPartyMode}
+                        activeClassName="bg-warning/20 text-warning ring-1 ring-warning/40 backdrop-blur-md hover:bg-warning/30 hover:text-warning"
+                        className="rounded-full p-1.5 sm:p-2 backdrop-blur-md"
                         title={isPartyMode ? "Exit Party Mode" : "Enter Party Mode"}
                         aria-label={isPartyMode ? "Exit party mode" : "Enter party mode"}
+                        aria-pressed={isPartyMode}
                     >
                         {isPartyMode ? <Minimize2 size={24} /> : <Maximize2 size={24} />}
                     </Button>
@@ -390,22 +389,24 @@ export const NowPlaying: React.FC<Props> = ({ currentTime, duration, onSeek }) =
                             setShowVisualizerSelector(true);
                         }}
                         variant="ghost"
-                        className={`rounded-full p-1.5 sm:p-2 backdrop-blur-md ${
-                            audioSettings.visualizerMode !== 'OFF' || audioSettings.visualizerFullscreenEnabled 
-                                ? 'text-brand bg-surface-1/50 ring-1 ring-brand/20' 
-                                : 'text-text-secondary bg-surface-1/40 hover:text-text-main hover:bg-surface-1/60'
-                        }`}
-                        title="Visualizer Layers"
+                        active={audioSettings.visualizerMode !== 'OFF' || audioSettings.visualizerFullscreenEnabled}
+                        activeClassName="bg-surface-1/60 text-brand ring-1 ring-brand/35 backdrop-blur-md hover:bg-surface-1/70 hover:text-brand"
+                        className="rounded-full p-1.5 sm:p-2 backdrop-blur-md"
+                        title="Visualizer layers and overlay settings"
                         aria-label="Open visualizer layer selector"
+                        aria-pressed={audioSettings.visualizerMode !== 'OFF' || audioSettings.visualizerFullscreenEnabled}
                     >
                         <Layers size={24} />
                     </Button>
                     <Button
                         onClick={cycleVisualizer}
                         variant="ghost"
-                        className={`rounded-full p-1.5 sm:p-2 backdrop-blur-md ${audioSettings.visualizerMode !== 'OFF' ? 'text-accent-green bg-surface-1/50 ring-1 ring-accent-green/20' : 'text-text-secondary bg-surface-1/40 hover:text-text-main hover:bg-surface-1/60'}`}
-                        title={`Visualizer: ${audioSettings.visualizerMode}`}
-                        aria-label="Change visualizer mode"
+                        active={audioSettings.visualizerMode !== 'OFF'}
+                        activeClassName="bg-surface-1/60 text-accent-green ring-1 ring-accent-green/35 backdrop-blur-md hover:bg-surface-1/70 hover:text-accent-green"
+                        className="rounded-full p-1.5 sm:p-2 backdrop-blur-md"
+                        title={`Visualizer: ${audioSettings.visualizerMode} — click to change`}
+                        aria-label={`Change visualizer mode (currently ${audioSettings.visualizerMode})`}
+                        aria-pressed={audioSettings.visualizerMode !== 'OFF'}
                     >
                         <Activity size={24} />
                     </Button>
@@ -427,7 +428,9 @@ export const NowPlaying: React.FC<Props> = ({ currentTime, duration, onSeek }) =
                         <Button
                             onClick={() => setIsDrawerOpen(open => !open)}
                             variant="ghost"
-                            className={`rounded-full p-1.5 sm:p-2 backdrop-blur-md ${isDrawerOpen ? 'text-text-main bg-surface-1/60 ring-1 ring-text-main/10' : 'text-text-secondary bg-surface-1/40 hover:text-text-main hover:bg-surface-1/60'}`}
+                            active={isDrawerOpen}
+                            activeClassName="bg-surface-1/60 text-text-main ring-1 ring-text-main/20 backdrop-blur-md hover:bg-surface-1/70 hover:text-text-main"
+                            className="rounded-full p-1.5 sm:p-2 backdrop-blur-md"
                             title={drawerLabel}
                             aria-label={drawerLabel}
                             aria-expanded={isDrawerOpen}

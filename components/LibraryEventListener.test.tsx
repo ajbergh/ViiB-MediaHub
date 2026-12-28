@@ -16,7 +16,7 @@ vi.mock('../services/libraryV2', () => ({
 }));
 import LibraryEventListener from './LibraryEventListener';
 
-it('holds scan loading until the completion event has synchronized the catalog', async () => {
+it('clears scan loading on completion while the catalog synchronizes in the background', async () => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   const sources: FakeEventSource[] = [];
   class FakeEventSource {
@@ -47,7 +47,7 @@ it('holds scan loading until the completion event has synchronized the catalog',
     await act(async () => root.render(<LibraryEventListener />));
     const legacy = sources.find(source => source.url === '/api/library/events')!;
     await act(async () => legacy.onmessage!(new MessageEvent('message', { data: JSON.stringify({ type: 'scan_complete', message: '' }) })));
-    expect(mocks.state.isScanning).toBe(true);
+    expect(mocks.state.isScanning).toBe(false);
     const song = { id: 'song', title: 'Track', artist: 'Artist', album: 'Album', duration: 1, url: '/song', addedAt: 1 };
     await act(async () => finish({ revision: 2, changes: [{ songId: 'song', operation: 'upsert', revision: 2 }], songs: [song] }));
     expect(mocks.state.songs).toHaveLength(1);

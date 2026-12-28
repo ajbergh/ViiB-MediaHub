@@ -986,9 +986,11 @@ export const Settings: React.FC = () => {
       />
 
       {/* Category Tabs Header */}
-      <div className="flex items-center gap-1.5 mb-8 overflow-x-auto flex-nowrap no-scrollbar pb-4 border-b border-surface-border">
+      <div role="tablist" aria-label="Settings sections" className="flex flex-wrap items-center gap-1.5 mb-8 pb-4 border-b border-surface-border">
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'library'}
           onClick={() => setActiveTab('library')}
           className={`shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap ${
             activeTab === 'library'
@@ -1002,6 +1004,8 @@ export const Settings: React.FC = () => {
 
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'health'}
           onClick={() => setActiveTab('health')}
           className={`shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap ${
             activeTab === 'health'
@@ -1015,6 +1019,8 @@ export const Settings: React.FC = () => {
 
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'audio'}
           onClick={() => setActiveTab('audio')}
           className={`shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap ${
             activeTab === 'audio'
@@ -1028,6 +1034,8 @@ export const Settings: React.FC = () => {
 
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'integrations'}
           onClick={() => setActiveTab('integrations')}
           className={`shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap ${
             activeTab === 'integrations'
@@ -1041,6 +1049,8 @@ export const Settings: React.FC = () => {
 
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'ai'}
           onClick={() => setActiveTab('ai')}
           className={`shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap ${
             activeTab === 'ai'
@@ -1054,6 +1064,8 @@ export const Settings: React.FC = () => {
 
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'appearance'}
           onClick={() => setActiveTab('appearance')}
           className={`shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap ${
             activeTab === 'appearance'
@@ -1067,6 +1079,8 @@ export const Settings: React.FC = () => {
 
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'navigation'}
           onClick={() => setActiveTab('navigation')}
           className={`shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap ${
             activeTab === 'navigation'
@@ -1080,6 +1094,8 @@ export const Settings: React.FC = () => {
 
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'system'}
           onClick={() => setActiveTab('system')}
           className={`shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap ${
             activeTab === 'system'
@@ -1711,14 +1727,17 @@ export const Settings: React.FC = () => {
                     </div>
                 )}
 
-                <label className="flex items-center justify-between gap-4">
-                    <span>
-                        <span className="block font-medium text-text-main">Low-power visuals</span>
-                        <span className="block text-sm text-text-subtle">Use a lightweight visualizer and a static background.</span>
-                    </span>
-                    <input type="checkbox" className="accent-brand" checked={!!audioSettings.lowPowerVisuals}
-                        onChange={event => useStore.getState().setLowPowerVisuals(event.target.checked)} />
-                </label>
+                <div className="flex items-center justify-between gap-4">
+                    <div>
+                        <h3 className="font-medium text-text-main">Low-power visuals</h3>
+                        <p className="text-sm text-text-subtle">Use a lightweight visualizer and a static background.</p>
+                    </div>
+                    <ToggleSwitch
+                        checked={!!audioSettings.lowPowerVisuals}
+                        onChange={checked => useStore.getState().setLowPowerVisuals(checked)}
+                        aria-label="Low-power visuals"
+                    />
+                </div>
 
                 {/* Visualizer Overlay Settings - Show when visualizer is not OFF */}
                 {audioSettings.visualizerMode !== 'OFF' && (
@@ -1734,6 +1753,7 @@ export const Settings: React.FC = () => {
                             </div>
                             <input 
                                 type="range" 
+                                aria-label="Album art opacity"
                                 min="0" 
                                 max="100" 
                                 step="5"
@@ -1768,6 +1788,7 @@ export const Settings: React.FC = () => {
                                 </div>
                                 <input 
                                     type="range" 
+                                    aria-label="Fullscreen background opacity"
                                     min="5" 
                                     max="50" 
                                     step="5"
@@ -1796,10 +1817,12 @@ export const Settings: React.FC = () => {
                                 <p className="text-sm text-text-subtle">Overlap songs for smooth transitions</p>
                             </div>
                         </div>
-                        <span className="font-mono text-sm text-brand">{audioSettings.crossfadeDuration}s</span>
+                        <span className="font-mono text-sm text-brand">{audioSettings.crossfadeDuration === 0 ? 'Off' : `${audioSettings.crossfadeDuration}s`}</span>
                     </div>
                     <input 
                         type="range" 
+                        aria-label="Crossfade duration"
+                        aria-valuetext={audioSettings.crossfadeDuration === 0 ? 'Off' : `${audioSettings.crossfadeDuration} seconds`}
                         min="0" 
                         max="12" 
                         step="1"
@@ -2104,6 +2127,7 @@ export const Settings: React.FC = () => {
                         <div className="flex-1 min-w-[180px] flex items-center gap-4">
                             <input
                                 type="range"
+                                aria-label="Concurrent downloads"
                                 min={1}
                                 max={10}
                                 value={concurrentDownloads}
@@ -2193,6 +2217,7 @@ export const Settings: React.FC = () => {
                         <div className="flex-1 min-w-[180px] flex items-center gap-4">
                             <input
                                 type="range"
+                                aria-label="MP3 conversion workers"
                                 min={1}
                                 max={4}
                                 value={conversionWorkers}
@@ -2560,6 +2585,7 @@ export const Settings: React.FC = () => {
                           Provider
                         </label>
                         <select
+                          aria-label="AI provider"
                           value={llmProvider}
                           onChange={(e) => {
                             const newProvider = e.target.value;
@@ -2581,7 +2607,7 @@ export const Settings: React.FC = () => {
                         >
                           {llmProviders.map((p) => (
                             <option key={p.id} value={p.id}>
-                              {p.name} {!p.requiresKey && '(No API Key)'}
+                              {p.name}{!p.requiresKey && !/no api key/i.test(p.name) ? ' — no API key required' : ''}
                             </option>
                           ))}
                         </select>
@@ -2595,6 +2621,7 @@ export const Settings: React.FC = () => {
                         {llmProviders.find(p => p.id === llmProvider)?.freeformModel ? (
                           <div>
                             <TextInput
+                              aria-label="AI model"
                               value={llmModel}
                               onChange={(e) => {
                                 setLlmModel(e.target.value);
@@ -2606,6 +2633,7 @@ export const Settings: React.FC = () => {
                           </div>
                         ) : (
                           <select
+                            aria-label="AI model"
                             value={llmModel}
                             onChange={(e) => {
                               setLlmModel(e.target.value);
@@ -2631,6 +2659,7 @@ export const Settings: React.FC = () => {
                         </label>
                         <TextInput
                           type="password"
+                          aria-label="AI provider API key"
                           value={llmApiKey}
                           onChange={(e) => {
                             setLlmApiKey(e.target.value);
@@ -2649,6 +2678,7 @@ export const Settings: React.FC = () => {
                           Ollama Server URL
                         </label>
                         <TextInput
+                          aria-label="Ollama server URL"
                           value={llmBaseURL}
                           onChange={(e) => {
                             setLlmBaseURL(e.target.value);
@@ -2736,9 +2766,17 @@ export const Settings: React.FC = () => {
                       Music matching runs locally and works with any supported AI provider.
                     </p>
                   </div>
-                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${semanticStatus?.state === 'ready' ? 'bg-success/20 text-success' : semanticStatus?.state === 'error' ? 'bg-error/20 text-error' : 'bg-surface-3 text-text-subtle'}`}>
-                    {semanticStatus?.state || 'Loading'}
-                  </span>
+                  {(() => {
+                    const state = semanticStatus?.state;
+                    const pending = semanticStatus?.documentsByStatus?.pending || 0;
+                    const complete = state === 'ready' || (state === 'indexing' && pending === 0 && (semanticStatus?.progress || 0) >= 1);
+                    const label = semanticStatus?.state ? (complete ? 'Ready' : state) : 'Loading';
+                    return (
+                      <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${complete ? 'bg-success/20 text-success' : state === 'error' ? 'bg-error/20 text-error' : 'bg-surface-3 text-text-subtle'}`}>
+                        {label}
+                      </span>
+                    );
+                  })()}
                 </div>
 
                 {semanticLoading ? (

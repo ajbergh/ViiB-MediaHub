@@ -16,7 +16,7 @@
 import React, { useEffect, useState, forwardRef, useCallback, useMemo, useDeferredValue } from 'react';
 import { useNavigate } from 'react-router';
 import { useArtists, useStore } from '../store';
-import { generateGradient, cssUrl } from '../utils';
+import { generateGradient, cssUrl, pluralize, formatCount } from '../utils';
 import { ContextMenuType } from '../types';
 import { VirtuosoGrid } from 'react-virtuoso';
 import { ArrowUpDown, ChevronDown, Search } from 'lucide-react';
@@ -213,13 +213,23 @@ export const Artists: React.FC = () => {
 
                     if (listView) return <LibraryListRow index={index} name={artist.name}
                       artwork={<div className="w-full h-full rounded-full flex items-center justify-center" style={{ background: displayImage ? `${cssUrl(displayImage)} center/cover no-repeat` : generateGradient(artist.name) }}>{!displayImage && artist.name.charAt(0)}</div>}
-                      detail={`${artist.albumCount} albums`} stats={String(artist.songCount)}
+                      detail={pluralize(artist.albumCount, 'album')} stats={formatCount(artist.songCount)}
                       onOpen={() => handleArtistClick(artist.name)} onContextMenu={e => openContextMenu(e, ContextMenuType.ARTIST, artist)} />;
 
                     return (
                         <div 
-                            className="bg-transparent p-3 rounded-lg hover:bg-surface-hover transition-colors group cursor-pointer flex flex-col items-start text-left relative overflow-hidden h-full"
+                            role="button"
+                            tabIndex={0}
+                            aria-label={`Open artist ${artist.name}`}
+                            className="bg-transparent p-3 rounded-lg hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface-1 transition-colors group cursor-pointer flex flex-col items-start text-left relative overflow-hidden h-full"
                             onClick={() => handleArtistClick(artist.name)}
+                            onKeyDown={(e) => {
+                                if (e.target !== e.currentTarget) return;
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    handleArtistClick(artist.name);
+                                }
+                            }}
                             onContextMenu={(e) => openContextMenu(e, ContextMenuType.ARTIST, artist)}
                         >
                             <div className="relative w-full aspect-square mb-3">
@@ -238,7 +248,7 @@ export const Artists: React.FC = () => {
                                 </div>
                             </div>
                             <h4 className="font-semibold text-sm truncate text-text-main mb-1 w-full">{artist.name}</h4>
-                            <p className="text-xs text-text-secondary">Artist • {artist.songCount} songs</p>
+                            <p className="text-xs text-text-secondary">{pluralize(artist.songCount, 'song')} • {pluralize(artist.albumCount, 'album')}</p>
                         </div>
                     );
                 }}

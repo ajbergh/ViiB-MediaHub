@@ -1,5 +1,5 @@
 {
-  "components/AudioOutputSettings.tsx": 8,
+  "components/AudioOutputSettings.tsx": 7,
   "components/dj/DeckView.tsx": 28,
   "components/dj/DJFXPanel.tsx": 16,
   "components/dj/DJHotCues.tsx": 2,
@@ -24,7 +24,7 @@
   "components/dj/v2/DJSavedMixIdeas.tsx": 1,
   "components/MetadataHealthWidget.tsx": 7,
   "components/now-playing/VisualizerSelector.tsx": 11,
-  "components/NowPlaying.tsx": 9,
+  "components/NowPlaying.tsx": 5,
   "components/SongInfoDialog.tsx": 7,
   "lib/analysisReadiness.ts": 9,
   "pages/SmartPlaylists.tsx": 2,

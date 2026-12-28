@@ -12,7 +12,7 @@ import { Song } from '../types';
 import { api } from '../services/api';
 import { libraryV2, ClientLibrarySearchResult } from '../services/libraryV2';
 import { coverThumbnailUrl, isPlexSourcePath, resolveAlbumArtwork } from '../lib/artwork';
-import { generateGradient, formatTime } from '../utils';
+import { generateGradient, formatTime, pluralize } from '../utils';
 import { EmptySearchResults } from '../components/EmptyState';
 import { TextInput } from '../components/ui/TextInput';
 import { Page, PageHeader } from '../components/ui/Page';
@@ -139,6 +139,14 @@ const AlbumResultArtwork: React.FC<{ name: string; imageUrl?: string }> = ({ nam
   );
 };
 
+const RECENT_SEARCHES_KEY = 'viib-recent-library-searches';
+const loadRecentSearches = (): string[] => {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(RECENT_SEARCHES_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed.filter(item => typeof item === 'string').slice(0, 6) : [];
+  } catch { return []; }
+};
+
 export const Search: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -190,20 +198,40 @@ export const Search: React.FC = () => {
   const [results, setResults] = useState<ClientLibrarySearchResult>(emptyResults());
   const [loading, setLoading] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [recentSearches, setRecentSearches] = useState<string[]>(loadRecentSearches);
+
+  const rememberSearch = (term: string) => {
+    const trimmed = term.trim();
+    if (trimmed.length < 2) return;
+    setRecentSearches(previous => {
+      const next = [trimmed, ...previous.filter(item => item.toLocaleLowerCase() !== trimmed.toLocaleLowerCase())].slice(0, 6);
+      try { localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next)); } catch { /* ignore storage limits */ }
+      return next;
+    });
+  };
+  const clearRecentSearches = () => {
+    setRecentSearches([]);
+    try { localStorage.removeItem(RECENT_SEARCHES_KEY); } catch { /* ignore */ }
+  };
 
   useEffect(() => {
     if (!locationQuery) return;
     setInput(locationQuery);
     setQuery(locationQuery);
     setLocalSearchQuery(locationQuery);
+    rememberSearch(locationQuery);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locationQuery, setLocalSearchQuery]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setQuery(input.trim());
-      setLocalSearchQuery(input.trim());
+      const trimmed = input.trim();
+      setQuery(trimmed);
+      setLocalSearchQuery(trimmed);
+      rememberSearch(trimmed);
     }, 250);
     return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [input, setLocalSearchQuery]);
 
   useEffect(() => {
@@ -309,11 +337,36 @@ export const Search: React.FC = () => {
           aria-label="Search library"
           value={input}
           onChange={event => setInput(event.target.value)}
+          onKeyDown={event => {
+            if (event.key === 'Enter') {
+              setQuery(input.trim());
+              setLocalSearchQuery(input.trim());
+              rememberSearch(input);
+            }
+          }}
           onClear={clearSearch}
           clearLabel="Clear search"
           autoFocus
         />
       </div>
+      {!query && recentSearches.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-2 max-w-3xl">
+          <span className="text-xs font-semibold text-text-subtle uppercase tracking-wider">Recent</span>
+          {recentSearches.map(term => (
+            <button
+              key={term}
+              type="button"
+              onClick={() => { setInput(term); setQuery(term); setLocalSearchQuery(term); }}
+              className="rounded-full border border-surface-3 bg-surface-2 px-3 py-1 text-xs font-medium text-text-secondary hover:bg-surface-hover hover:text-text-main"
+            >
+              {term}
+            </button>
+          ))}
+          <button type="button" onClick={clearRecentSearches} className="ml-1 text-xs text-text-subtle hover:text-text-main underline">
+            Clear
+          </button>
+        </div>
+      )}
 
       {searchError && <p className="text-sm text-warning mb-3" role="status">{searchError}</p>}
       {query && (
@@ -352,7 +405,10 @@ export const Search: React.FC = () => {
         <div className="flex-1 overflow-y-auto pb-32 space-y-8">
           {(tab === 'all' || tab === 'artists') && results.artists.length > 0 && (
             <section>
-              <h2 className="text-section font-bold tracking-tight mb-4">Artists</h2>
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <h2 className="text-section font-bold tracking-tight">Artists</h2>
+                {tab === 'all' && results.artists.length > 5 && <button type="button" className="text-xs font-semibold text-brand hover:underline" onClick={() => selectTab('artists')}>See all {results.artists.length}</button>}
+              </div>
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2">
                 {(tab === 'all' ? results.artists.slice(0, 5) : results.artists).map(artist => (
                   <button
@@ -363,7 +419,7 @@ export const Search: React.FC = () => {
                   >
                     <ArtistResultArtwork name={artist.name} imageUrl={artistImages.get(artist.name.toLocaleLowerCase())} />
                     <div className="font-bold text-sm truncate text-text-main">{artist.name}</div>
-                    <div className="text-xs text-text-secondary mt-0.5">{artist.songCount} tracks · {artist.albumCount} albums</div>
+                    <div className="text-xs text-text-secondary mt-0.5">{pluralize(artist.songCount, 'track')} · {pluralize(artist.albumCount, 'album')}</div>
                   </button>
                 ))}
               </div>
@@ -372,7 +428,10 @@ export const Search: React.FC = () => {
 
           {(tab === 'all' || tab === 'albums') && results.albums.length > 0 && (
             <section>
-              <h2 className="text-section font-bold tracking-tight mb-4">Albums</h2>
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <h2 className="text-section font-bold tracking-tight">Albums</h2>
+                {tab === 'all' && results.albums.length > 5 && <button type="button" className="text-xs font-semibold text-brand hover:underline" onClick={() => selectTab('albums')}>See all {results.albums.length}</button>}
+              </div>
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2">
                 {(tab === 'all' ? results.albums.slice(0, 5) : results.albums).map(album => (
                   <div key={`${album.name}\u0000${album.artist}`} className="bg-transparent hover:bg-surface-hover rounded-lg p-3 group transition-colors flex flex-col">
@@ -393,7 +452,10 @@ export const Search: React.FC = () => {
 
           {(tab === 'all' || tab === 'tracks') && results.tracks.length > 0 && (
             <section>
-              <h2 className="text-section font-bold tracking-tight mb-3">Tracks</h2>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <h2 className="text-section font-bold tracking-tight">Tracks</h2>
+                {tab === 'all' && results.tracks.length > 12 && <button type="button" className="text-xs font-semibold text-brand hover:underline" onClick={() => selectTab('tracks')}>See all {results.tracks.length}</button>}
+              </div>
               <div className="space-y-0.5">
                 {(tab === 'all' ? results.tracks.slice(0, 12) : results.tracks).map(track => (
                   <div key={track.id} className="group flex items-center gap-3 px-3 py-2 rounded-md hover:bg-surface-hover transition-colors">
@@ -417,7 +479,7 @@ export const Search: React.FC = () => {
                 {results.playlists.map(playlist => (
                   <button type="button" key={playlist.id} onClick={() => navigate(`/playlist/${playlist.id}`)} className="text-left bg-surface-2/70 hover:bg-surface-hover rounded-lg p-4 transition-colors">
                     <div className="font-bold text-sm text-text-main truncate">{playlist.name}</div>
-                    <div className="text-xs text-text-secondary mt-0.5">{playlist.songCount} tracks</div>
+                    <div className="text-xs text-text-secondary mt-0.5">{pluralize(playlist.songCount, 'track')}</div>
                   </button>
                 ))}
               </div>

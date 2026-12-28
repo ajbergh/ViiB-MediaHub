@@ -5,7 +5,7 @@ import { useParams, useNavigate } from 'react-router';
 import { Virtuoso } from 'react-virtuoso';
 import { useStore } from '../store';
 import { ChevronLeft, Play, Shuffle, Clock, Music } from 'lucide-react';
-import { formatTime } from '../utils';
+import { formatTime, formatLongDuration, pluralize } from '../utils';
 import { ContextMenuType } from '../types';
 
 const genreGridClass = 'grid grid-cols-[36px_minmax(0,1fr)_52px] md:grid-cols-[44px_minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)_80px] gap-2 md:gap-4 items-center';
@@ -75,9 +75,9 @@ export const GenreDetail: React.FC = () => {
             <h4 className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-1">Genre</h4>
             <h1 className="text-display font-extrabold tracking-tight text-text-main mb-3">{genreName}</h1>
             <div className="flex items-center text-text-secondary text-sm">
-              <span className="font-semibold text-text-main">{genreSongs.length} songs</span>
+              <span className="font-semibold text-text-main">{pluralize(genreSongs.length, 'song')}</span>
               <span className="mx-2">•</span>
-              <span>{formatTime(totalDuration)}</span>
+              <span>{formatLongDuration(totalDuration)}</span>
             </div>
           </div>
 

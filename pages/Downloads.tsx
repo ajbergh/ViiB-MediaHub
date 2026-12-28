@@ -308,30 +308,60 @@ export const Downloads: React.FC = () => {
 
   if (downloads.length === 0) {
     return (
-      <div className="p-4 md:p-8 pb-32 flex flex-col items-center justify-center min-h-[60vh]">
-        <div className="w-16 h-16 rounded-full bg-surface-2 flex items-center justify-center mb-4 text-text-subtle">
-          <Download size={32} />
-        </div>
+      <Page>
+        <PageHeader
+          heading={
+            <span className="flex items-center gap-3">
+              <Download className="text-brand" size={32} />
+              Downloads
+            </span>
+          }
+          subtitle="Manage your Spotify downloads"
+          actions={
+            <Button
+              variant="primary"
+              accent="brand"
+              disabled={mediaDisabled}
+              title={mediaDisabled ? 'Connect a Spotify Premium account to download' : 'Queue a direct Spotify download URL'}
+              onClick={() => setShowDirectDownload(true)}
+              leftIcon={<Link2 size={18} />}
+            >
+              Direct Download
+            </Button>
+          }
+        />
         <SpotifyAccountNotice />
-        <h1 className="text-xl font-bold text-text-main mb-2">No Downloads Yet</h1>
-        <p className="text-text-secondary text-sm text-center max-w-sm mb-6">
-          Download songs, albums, or playlists from Spotify to listen offline. Look for the download button on any track.
-        </p>
-        <Button
-          variant="primary"
-          accent="brand"
-          disabled={mediaDisabled}
-          onClick={() => setShowDirectDownload(true)}
-          leftIcon={<Link2 size={18} />}
-        >
-          Download from URL
-        </Button>
+        {mediaDisabled && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm text-text-secondary">
+            <span>Downloads require a connected Spotify Premium account. You can still browse the public catalog in Spotify.</span>
+            <Button size="sm" variant="secondary" onClick={() => navigate('/spotify')}>Open Spotify</Button>
+          </div>
+        )}
+        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-surface-border bg-surface-1 px-6 py-16 text-center">
+          <div className="w-16 h-16 rounded-full bg-surface-2 flex items-center justify-center mb-4 text-text-subtle">
+            <Download size={32} />
+          </div>
+          <h2 className="text-xl font-bold text-text-main mb-2">No downloads yet</h2>
+          <p className="text-text-secondary text-sm max-w-md mb-6">
+            Download songs, albums, or playlists from Spotify to listen offline. Look for the download button on any track, or download directly from a Spotify URL.
+          </p>
+          {!mediaDisabled && (
+            <Button
+              variant="primary"
+              accent="brand"
+              onClick={() => setShowDirectDownload(true)}
+              leftIcon={<Link2 size={18} />}
+            >
+              Download from URL
+            </Button>
+          )}
+        </div>
         <DirectDownloadDialog
           isOpen={showDirectDownload}
           onClose={() => setShowDirectDownload(false)}
           onQueued={fetchDownloads}
         />
-      </div>
+      </Page>
     );
   }
 
@@ -384,6 +414,7 @@ export const Downloads: React.FC = () => {
             variant="primary"
             accent="brand"
             disabled={mediaDisabled}
+            title={mediaDisabled ? 'Connect a Spotify Premium account to download' : 'Queue a direct Spotify download URL'}
             onClick={() => setShowDirectDownload(true)}
             leftIcon={<Link2 size={18} />}
           >
@@ -676,6 +707,7 @@ const DownloadCard: React.FC<DownloadCardProps> = ({ download, onDelete, onRetry
               onClick={() => onForceRestart(download.id)}
               className="p-2 hover:bg-surface-3 rounded-lg transition-colors group disabled:opacity-50 disabled:cursor-not-allowed"
               title={`Force restart ${download.status === 'converting' ? 'conversion' : 'download'} (if stuck)`}
+              aria-label={`Force restart ${download.status === 'converting' ? 'conversion' : 'download'} for ${download.title}`}
             >
               <RefreshCw className="text-text-muted group-hover:text-brand" size={18} />
             </button>
@@ -688,6 +720,7 @@ const DownloadCard: React.FC<DownloadCardProps> = ({ download, onDelete, onRetry
               onClick={() => onRetry(download.id)}
               className="p-2 hover:bg-surface-3 rounded-lg transition-colors group disabled:opacity-50 disabled:cursor-not-allowed"
               title="Retry download"
+              aria-label={`Retry download for ${download.title}`}
             >
               <RotateCcw className="text-text-muted group-hover:text-brand" size={18} />
             </button>
@@ -698,6 +731,7 @@ const DownloadCard: React.FC<DownloadCardProps> = ({ download, onDelete, onRetry
             onClick={() => onDelete(download.id)}
             className="p-2 hover:bg-surface-3 rounded-lg transition-colors group"
             title={download.status === 'downloading' || download.status === 'converting' ? "Cancel processing" : "Remove from list"}
+            aria-label={`${download.status === 'downloading' || download.status === 'converting' ? 'Cancel processing' : 'Remove from list'}: ${download.title}`}
           >
             <Trash2 className={`text-text-muted group-hover:text-error ${download.status === 'downloading' || download.status === 'converting' ? 'text-error' : ''}`} size={18} />
           </button>

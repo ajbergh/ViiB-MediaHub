@@ -160,7 +160,12 @@ const App: React.FC = () => {
     <ErrorBoundary>
       <BrowserRouter>
         <Layout>
-          <Suspense fallback={<p role="status" className="p-6 text-text-secondary">Loading page?</p>}>
+          <Suspense fallback={
+            <div role="status" className="flex h-full min-h-[240px] items-center justify-center gap-3 p-6 text-text-secondary">
+              <span className="h-4 w-4 rounded-full border-2 border-surface-3 border-t-brand animate-spin" aria-hidden="true" />
+              Loading ViiB…
+            </div>
+          }>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/songs" element={<Songs />} />

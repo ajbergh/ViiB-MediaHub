@@ -10,7 +10,7 @@ import { Menu, MenuItem } from '../components/ui/Menu';
 import { CardSizeSlider, MAX_CARD_COLUMNS } from '../components/ui/CardSizeSlider';
 import { LibraryListHeader, LibraryListRow } from '../components/ui/LibraryList';
 import { TextInput } from '../components/ui/TextInput';
-import { generateGradient } from '../utils';
+import { generateGradient, pluralize } from '../utils';
 
 type GenreSortOption = 'count-desc' | 'count-asc' | 'name-asc' | 'name-desc';
 
@@ -236,11 +236,17 @@ export const Genres: React.FC = () => {
 
               <div className="relative z-10 flex flex-col h-full justify-between">
                 <div className="max-w-[75%]">
-                  <h3 className="text-lg font-extrabold tracking-tight text-text-main leading-snug line-clamp-2 drop-shadow-sm" title={genre.name}>
-                    {genre.name}
+                  <h3 className="text-lg font-extrabold tracking-tight text-text-main leading-snug line-clamp-2 drop-shadow-sm">
+                    <button
+                      type="button"
+                      className="text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded"
+                      onClick={(e) => { e.stopPropagation(); navigate(`/genres/${encodeURIComponent(genre.name)}`); }}
+                    >
+                      {genre.name}
+                    </button>
                   </h3>
                   <p className="text-xs font-semibold text-text-main/80 mt-1">
-                    {genre.count} {genre.count === 1 ? 'track' : 'tracks'}
+                    {pluralize(genre.count, 'track')}
                   </p>
                   {genre.topArtists && genre.topArtists.length > 0 && (
                     <p className="text-[11px] text-text-main/70 truncate mt-0.5">

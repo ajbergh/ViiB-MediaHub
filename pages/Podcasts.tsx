@@ -31,6 +31,7 @@ import {
   Search,
   Star,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import { api } from '../services/api';
 import { getEventStreamURL } from '../services/eventStreamURL';
@@ -516,6 +517,7 @@ export const Podcasts: React.FC = () => {
   // OPML & RSS add state
   const [exporting, setExporting] = useState(false);
   const [opml, setOPML] = useState<PodcastOPMLImportPreview | null>(null);
+  const [opmlFileName, setOpmlFileName] = useState('');
   const [importMode, setImportMode] = useState<'idle' | 'preview' | 'import'>('idle');
   const [importDone, setImportDone] = useState(0);
   const [importSummary, setImportSummary] = useState('');
@@ -1149,6 +1151,7 @@ export const Podcasts: React.FC = () => {
                       type="submit"
                       variant="primary"
                       disabled={working || !url.trim()}
+                      title={!url.trim() ? 'Enter a public HTTPS RSS URL first' : working ? 'Checking feed preview…' : 'Preview feed without following it'}
                       leftIcon={working ? <Loader2 size={16} className="animate-spin" /> : <Rss size={16} />}
                     >
                       Preview feed
@@ -1194,22 +1197,32 @@ export const Podcasts: React.FC = () => {
                   <p className="mb-3 text-sm text-text-secondary">
                     Choose an OPML 2.0 file from another podcast app. Preview happens without contacting publishers; following each feed begins only when you confirm.
                   </p>
-                  <label htmlFor="podcast-opml-file" className="mb-2 block text-sm font-semibold text-text-main">
-                    OPML file
-                  </label>
-                  <input
-                    id="podcast-opml-file"
-                    type="file"
-                    accept=".opml,.xml,application/xml,text/xml"
-                    disabled={importMode !== 'idle'}
-                    aria-label="Choose OPML file"
-                    onChange={event => {
-                      const file = event.target.files?.[0];
-                      event.target.value = '';
-                      void previewOPMLFile(file);
-                    }}
-                    className="block max-w-full text-sm text-text-secondary file:mr-3 file:rounded-full file:border file:border-surface-border file:bg-surface-3 file:px-3.5 file:py-1.5 file:text-xs file:font-semibold file:text-text-main hover:file:bg-surface-highlight"
-                  />
+                  <div className="flex flex-wrap items-center gap-3">
+                    <input
+                      id="podcast-opml-file"
+                      type="file"
+                      accept=".opml,.xml,application/xml,text/xml"
+                      disabled={importMode !== 'idle'}
+                      aria-label="Choose OPML file"
+                      onChange={event => {
+                        const file = event.target.files?.[0];
+                        event.target.value = '';
+                        setOpmlFileName(file?.name || '');
+                        void previewOPMLFile(file);
+                      }}
+                      className="sr-only peer"
+                    />
+                    <label
+                      htmlFor="podcast-opml-file"
+                      className={`inline-flex cursor-pointer items-center gap-2 rounded-full border border-surface-border bg-surface-3 px-4 py-2 text-xs font-semibold text-text-main transition-colors hover:bg-surface-highlight focus-within:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-brand peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-surface-1 ${
+                        importMode !== 'idle' ? 'pointer-events-none opacity-55' : ''
+                      }`}
+                    >
+                      <Upload size={15} aria-hidden="true" />
+                      Choose OPML file
+                    </label>
+                    <span className="text-sm text-text-secondary truncate">{opmlFileName || 'No file chosen'}</span>
+                  </div>
                   {importMode === 'preview' && (
                     <p role="status" className="mt-3 text-sm text-text-secondary">
                       Checking OPML file…
@@ -2496,6 +2509,7 @@ export const PodcastShow: React.FC = () => {
                     variant="secondary"
                     size="sm"
                     onClick={() => void requestRefresh()}
+                    title={!autoRefreshEnabled ? 'Enable feed refresh for this show first' : refreshStatus?.refreshing ? 'Refresh already running' : 'Refresh this feed now'}
                     disabled={
                       !autoRefreshEnabled ||
                       autoRefreshSaving ||
@@ -2832,7 +2846,7 @@ export const PodcastShow: React.FC = () => {
               )}
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-lg font-bold text-text-main">
-                  Episodes ({episodes.length} loaded)
+                  Episodes <span className="text-sm font-normal text-text-secondary">({episodes.length} loaded{nextOffset !== null ? ' · more available below' : ''})</span>
                 </h2>
                 <div aria-label="Loaded episode bulk actions" className="flex flex-wrap items-center gap-2">
                   <Button

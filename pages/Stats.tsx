@@ -19,7 +19,7 @@ import {
     BarChart3, Clock, Music, Disc, Mic2, Headphones, 
     TrendingUp, Calendar, Play, Star, Award, Zap
 } from 'lucide-react';
-import { formatTime, coverBackground } from '../utils';
+import { formatTime, coverBackground, formatCount, pluralize } from '../utils';
 import { Song } from '../types';
 
 interface StatCardProps {
@@ -96,7 +96,7 @@ const TopItem: React.FC<TopItemProps> = ({ rank, title, subtitle, plays, imageUr
             <p className="text-xs text-text-secondary truncate">{subtitle}</p>
         </div>
         <div className="text-right">
-            <p className="text-sm font-semibold text-text-main">{plays}</p>
+            <p className="text-sm font-semibold text-text-main">{formatCount(plays)}</p>
             <p className="text-[11px] text-text-subtle">plays</p>
         </div>
     </button>
@@ -104,6 +104,7 @@ const TopItem: React.FC<TopItemProps> = ({ rank, title, subtitle, plays, imageUr
 
 export const Stats: React.FC = () => {
     const songs = useStore(state => state.songs);
+    const artistImages = useStore(state => state.artistMetadata);
     const albums = useAlbums();
     const artists = useArtists();
     const navigate = useNavigate();
@@ -134,11 +135,14 @@ export const Stats: React.FC = () => {
         const topArtists = Object.entries(artistPlays)
             .sort((a, b) => b[1].plays - a[1].plays)
             .slice(0, 10)
-            .map(([name, data]) => ({
-                name,
-                plays: data.plays,
-                imageUrl: data.songs[0]?.coverUrl
-            }));
+            .map(([name, data]) => {
+                const artistEntity = artists.find(artist => artist.name.toLocaleLowerCase() === name.toLocaleLowerCase());
+                return {
+                    name,
+                    plays: data.plays,
+                    imageUrl: artistImages[name]?.imageUrl || artistEntity?.imageUrl,
+                };
+            });
 
         // Top albums by play count
         const albumPlays: Record<string, { plays: number; artist: string; coverUrl?: string }> = {};
@@ -200,7 +204,7 @@ export const Stats: React.FC = () => {
             totalAlbums: albums.length,
             totalArtists: artists.length
         };
-    }, [songs, albums, artists]);
+    }, [songs, albums, artists, artistImages]);
 
     // Format duration in hours and minutes
     const formatDuration = (seconds: number): string => {
@@ -252,34 +256,41 @@ export const Stats: React.FC = () => {
                 <h2 className="text-section font-bold mb-4">
                     Overview
                 </h2>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <StatCard 
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                    <StatCard
                         icon={<Headphones size={22} />}
                         label="Total Listening Time"
                         value={formatDuration(stats.totalDuration)}
                         subtext="All time"
                         color="brand"
                     />
-                    <StatCard 
+                    <StatCard
                         icon={<Play size={22} />}
                         label="Total Plays"
-                        value={stats.totalPlays.toLocaleString()}
+                        value={formatCount(stats.totalPlays)}
                         subtext={`${stats.avgPlaysPerSong} avg per song`}
                         color="brand"
                     />
-                    <StatCard 
+                    <StatCard
                         icon={<Music size={22} />}
                         label="Songs Played"
-                        value={stats.uniqueSongsPlayed}
-                        subtext={`of ${stats.totalSongs} total`}
+                        value={formatCount(stats.uniqueSongsPlayed)}
+                        subtext={`of ${formatCount(stats.totalSongs)} total`}
                         color="accent-blue"
                     />
-                    <StatCard 
+                    <StatCard
                         icon={<Calendar size={22} />}
                         label="This Week"
-                        value={stats.playsThisWeek.toLocaleString()}
+                        value={formatCount(stats.playsThisWeek)}
                         subtext="plays"
                         color="accent-green"
+                    />
+                    <StatCard
+                        icon={<TrendingUp size={22} />}
+                        label="This Month"
+                        value={formatCount(stats.playsThisMonth)}
+                        subtext="plays"
+                        color="accent-orange"
                     />
                 </div>
             </section>
@@ -307,7 +318,7 @@ export const Stats: React.FC = () => {
                                 <div className="flex items-center gap-4 mt-2.5 text-sm">
                                     <span className="flex items-center gap-1.5 text-brand font-bold">
                                         <Play size={14} className="fill-current" />
-                                        {stats.mostPlayedSong.playCount} plays
+                                        {pluralize(stats.mostPlayedSong.playCount || 0, 'play')}
                                     </span>
                                     <span className="text-text-subtle">
                                         ~{formatDuration((stats.mostPlayedSong.playCount || 0) * stats.mostPlayedSong.duration)} listened
@@ -335,11 +346,11 @@ export const Stats: React.FC = () => {
                                         key={artist.name}
                                         rank={idx + 1}
                                         title={artist.name}
-                                        subtitle={`${artist.plays} plays`}
+                                        subtitle={pluralize(artist.plays, 'play')}
                                         plays={artist.plays}
                                         imageUrl={artist.imageUrl}
                                         fallbackGradient={coverBackground(undefined, artist.name)}
-                                        onClick={() => navigate('/artists')}
+                                        onClick={() => navigate(`/artist/${encodeURIComponent(artist.name)}`)}
                                     />
                                 ))}
                             </div>
@@ -393,13 +404,15 @@ export const Stats: React.FC = () => {
                     </h2>
                     <div className="flex flex-wrap gap-3">
                         {stats.topGenres.map((genre, idx) => (
-                            <div 
+                            <button
+                                type="button"
                                 key={genre.name}
-                                className="px-4 py-2 rounded-full bg-surface-2 border border-surface-3 text-text-main font-medium"
+                                onClick={() => navigate(`/genres/${encodeURIComponent(genre.name)}`)}
+                                className="px-4 py-2 rounded-full bg-surface-2 border border-surface-3 text-text-main font-medium hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                             >
                                 <span className="mr-2">{genre.name}</span>
-                                <span className="text-text-subtle text-meta">{genre.plays} plays</span>
-                            </div>
+                                <span className="text-text-subtle text-meta">{pluralize(genre.plays, 'play')}</span>
+                            </button>
                         ))}
                     </div>
                 </section>
@@ -418,7 +431,7 @@ export const Stats: React.FC = () => {
                         onClick={() => navigate('/songs')}
                     >
                         <Music className="mx-auto text-accent-green mb-2" size={32} />
-                        <h3 className="text-section font-bold">{stats.totalSongs}</h3>
+                        <h3 className="text-section font-bold">{formatCount(stats.totalSongs)}</h3>
                         <p className="text-text-secondary text-sm">Songs</p>
                     </button>
                     <button
@@ -427,7 +440,7 @@ export const Stats: React.FC = () => {
                         onClick={() => navigate('/albums')}
                     >
                         <Disc className="mx-auto text-brand mb-2" size={32} />
-                        <h3 className="text-section font-bold">{stats.totalAlbums}</h3>
+                        <h3 className="text-section font-bold">{formatCount(stats.totalAlbums)}</h3>
                         <p className="text-text-secondary text-sm">Albums</p>
                     </button>
                     <button
@@ -436,7 +449,7 @@ export const Stats: React.FC = () => {
                         onClick={() => navigate('/artists')}
                     >
                         <Mic2 className="mx-auto text-accent-blue mb-2" size={32} />
-                        <h3 className="text-section font-bold">{stats.totalArtists}</h3>
+                        <h3 className="text-section font-bold">{formatCount(stats.totalArtists)}</h3>
                         <p className="text-text-secondary text-sm">Artists</p>
                     </button>
                 </div>
