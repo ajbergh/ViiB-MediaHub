@@ -56,89 +56,94 @@ import (
 // It contains references to the database, server logger, and other shared
 // components required by handler implementations.
 type API struct {
-	closeOnce              sync.Once
-	releaseMusicBrainz     *releasedate.Client
-	enrichmentMu           sync.Mutex
-	enrichmentContext      context.Context
-	enrichmentCancel       context.CancelFunc
-	enrichmentClosed       bool
-	enrichmentWorkers      sync.WaitGroup
-	spotifyHTTPClient      *http.Client
-	spotifyTrackSearch     func(context.Context, string) ([]*catalog.Track, error)
-	spotifyPlaylistScraper func(context.Context, string) (*spotify.ScrapedPlaylist, error)
-	spotifyAuthMu          sync.Mutex
-	spotifyHooksOnce       sync.Once
-	spotifyAuth            *spotifyAuthRuntime
-	spotifyOAuthCallback   string
-	spotifyAnalysisMu      sync.RWMutex
-	spotifyAnalysis        *spotifyrefresh.Service
-	spotifyAnalysisClosed  bool
-	spotifyStreamerMu      sync.Mutex
-	spotifyStreamer        *spotify.Streamer
-	spotifyStreamSession   *spotify.SessionManager
-	db                     *db.DB
-	dataDir                string
-	coverDir               string
-	coverThumbnails        coverThumbnailCache
-	downloadManager        *DownloadManager
-	scanner                *scanner.Scanner
-	lastfmClient           *lastfm.Client
-	enrichRunning          int32 // atomic: 1 if enrichment goroutine is active
-	semanticMu             sync.RWMutex
-	semanticService        *semantic.Service
-	semanticState          semantic.EmbeddingResolution
-	semanticError          string
-	semanticClosed         bool
-	semanticGeneration     uint64
-	semanticContext        context.Context
-	semanticCancel         context.CancelFunc
-	semanticWorkers        sync.WaitGroup
-	semanticInitializing   bool
-	semanticWake           chan struct{}
-	podcastArtworkFetch    func(context.Context,string)(podcast.Artwork,error)
-	podcastMediaFetch      func(context.Context,string,string)(podcast.MediaSegment,error)
-	podcastMediaStream     func(context.Context,string,string,http.ResponseWriter)error
-	podcastRefreshMu      sync.Mutex
-	podcastRefreshOn      bool
-	podcastRefreshClosed  bool
-	podcastRefreshCancel  context.CancelFunc
-	podcastRefreshWG      sync.WaitGroup
-	podcastRefreshWake    chan struct{}
-	podcastFetcher        podcastFeedFetcher
-	podcastDownloadMu     sync.Mutex
-	podcastDownloadOn     bool
-	podcastDownloadClosed bool
-	podcastDownloadCancel context.CancelFunc
-	podcastDownloadWG     sync.WaitGroup
-	podcastDownloadWake   chan struct{}
-	podcastDownloadOwner  string
-	podcastDownloadFileMu sync.RWMutex
-	podcastIntegrityMu    sync.Mutex
-	podcastIntegrityCache map[string]podcastFileVerification
-	podcastDownloadFetch  func(context.Context,string,string,string)(podcast.MediaSegment,error)
-	podcastDownloadFullFetch func(context.Context,string,string,io.Writer,int64)(podcast.FullMedia,error)
-	podcastDiskFreeBytes func(string)(uint64,error)
-	jobSchedulerMu         sync.Mutex
-	jobSchedulerOn         bool
-	jobWake                chan struct{}
-	analysisPressure       playbackPressure
-	plexAnalysisMu         sync.Mutex
-	plexAnalysisGates      map[string]chan struct{}
-	plexAuthMu             sync.Mutex
-	plexAuthFactory        func() *plex.AuthClient
-	plexRecoveryAttempts   map[string]time.Time
-	plexSyncMu             sync.Mutex
-	plexSync               *plexSyncRun
-	plexSyncClosed         bool
-	plexSyncWorkers        sync.WaitGroup
-	plexScheduleCancel     context.CancelFunc
-	plexLastAttemptSource  string
-	plexLastAttemptAt      time.Time
-	djWaveformMu           sync.Mutex
-	djWaveformFlights      map[string]*djWaveformFlight
-	libraryPruneMu         sync.Mutex
-	libraryPruneRunning    bool
-	libraryLastPrunedRev   int64
+	closeOnce                sync.Once
+	releaseMusicBrainz       *releasedate.Client
+	enrichmentMu             sync.Mutex
+	enrichmentContext        context.Context
+	enrichmentCancel         context.CancelFunc
+	enrichmentClosed         bool
+	enrichmentWorkers        sync.WaitGroup
+	spotifyHTTPClient        *http.Client
+	spotifyTrackSearch       func(context.Context, string) ([]*catalog.Track, error)
+	spotifyPlaylistScraper   func(context.Context, string) (*spotify.ScrapedPlaylist, error)
+	spotifyAuthMu            sync.Mutex
+	spotifyHooksOnce         sync.Once
+	spotifyAuth              *spotifyAuthRuntime
+	spotifyOAuthCallback     string
+	spotifyAnalysisMu        sync.RWMutex
+	spotifyAnalysis          *spotifyrefresh.Service
+	spotifyAnalysisClosed    bool
+	spotifyStreamerMu        sync.Mutex
+	spotifyStreamer          *spotify.Streamer
+	spotifyStreamSession     *spotify.SessionManager
+	db                       *db.DB
+	dataDir                  string
+	coverDir                 string
+	coverThumbnails          coverThumbnailCache
+	downloadManager          *DownloadManager
+	scanner                  *scanner.Scanner
+	lastfmClient             *lastfm.Client
+	enrichRunning            int32 // atomic: 1 if enrichment goroutine is active
+	semanticMu               sync.RWMutex
+	semanticService          *semantic.Service
+	semanticState            semantic.EmbeddingResolution
+	semanticError            string
+	semanticClosed           bool
+	semanticGeneration       uint64
+	semanticContext          context.Context
+	semanticCancel           context.CancelFunc
+	semanticWorkers          sync.WaitGroup
+	semanticInitializing     bool
+	semanticWake             chan struct{}
+	podcastArtworkFetch      func(context.Context, string) (podcast.Artwork, error)
+	podcastMediaFetch        func(context.Context, string, string) (podcast.MediaSegment, error)
+	podcastMediaStream       func(context.Context, string, string, http.ResponseWriter) error
+	podcastRefreshMu         sync.Mutex
+	podcastRefreshOn         bool
+	podcastRefreshClosed     bool
+	podcastRefreshCancel     context.CancelFunc
+	podcastRefreshWG         sync.WaitGroup
+	podcastRefreshWake       chan struct{}
+	podcastFetcher           podcastFeedFetcher
+	podcastDownloadMu        sync.Mutex
+	podcastDownloadOn        bool
+	podcastDownloadClosed    bool
+	podcastDownloadCancel    context.CancelFunc
+	podcastDownloadWG        sync.WaitGroup
+	podcastDownloadWake      chan struct{}
+	podcastDownloadOwner     string
+	podcastDownloadFileMu    sync.RWMutex
+	podcastIntegrityMu       sync.Mutex
+	podcastIntegrityCache    map[string]podcastFileVerification
+	podcastDownloadFetch     func(context.Context, string, string, string) (podcast.MediaSegment, error)
+	podcastDownloadFullFetch func(context.Context, string, string, io.Writer, int64) (podcast.FullMedia, error)
+	podcastDiskFreeBytes     func(string) (uint64, error)
+	jobSchedulerMu           sync.Mutex
+	jobSchedulerOn           bool
+	jobSchedulerClosed       bool
+	jobSchedulerStop         chan struct{}
+	jobSchedulerCtx          context.Context
+	jobSchedulerCancel       context.CancelFunc
+	jobSchedulerWG           sync.WaitGroup
+	jobWake                  chan struct{}
+	analysisPressure         playbackPressure
+	plexAnalysisMu           sync.Mutex
+	plexAnalysisGates        map[string]chan struct{}
+	plexAuthMu               sync.Mutex
+	plexAuthFactory          func() *plex.AuthClient
+	plexRecoveryAttempts     map[string]time.Time
+	plexSyncMu               sync.Mutex
+	plexSync                 *plexSyncRun
+	plexSyncClosed           bool
+	plexSyncWorkers          sync.WaitGroup
+	plexScheduleCancel       context.CancelFunc
+	plexLastAttemptSource    string
+	plexLastAttemptAt        time.Time
+	djWaveformMu             sync.Mutex
+	djWaveformFlights        map[string]*djWaveformFlight
+	libraryPruneMu           sync.Mutex
+	libraryPruneRunning      bool
+	libraryLastPrunedRev     int64
 }
 
 // New constructs a new API instance using the given database and
@@ -985,20 +990,19 @@ func (a *API) startScan(w http.ResponseWriter, r *http.Request) {
 // startQuickScan performs a fast incremental scan using signatures and filesystem journals.
 // Only processes changed/new/deleted files rather than rescanning the entire library.
 func (a *API) startQuickScan(w http.ResponseWriter, r *http.Request) {
-	if a.scanner.IsScanning() {
+	// Atomically claim scan ownership before starting the goroutine so a
+	// concurrent scan request cannot also start.
+	if !a.scanner.TryBeginScan() {
 		respondError(w, http.StatusConflict, "Scan already in progress")
 		return
 	}
-
-	// Set scanning state before starting goroutine
-	a.scanner.SetScanning(true)
 	a.scanner.SetProgress("Quick scan started...")
 
 	go func() {
-		// Ensure scanning is set to false when done
+		// Ensure scanning ownership is released when done
 		defer func() {
 			a.scanner.SetProgress("")
-			a.scanner.SetScanning(false)
+			a.scanner.EndScan()
 		}()
 
 		// Emit scan started event
@@ -1154,11 +1158,17 @@ func (a *API) scanOnStartup() {
 
 	// Immediately report scanning so the frontend can show "Scanning..." on startup.
 	// The actual scan work begins shortly after (startup delay helps the UI connect).
-	a.scanner.SetScanning(true)
+	if !a.scanner.TryBeginScan() {
+		logger.API("Startup scan skipped: another scan is already in progress")
+		return
+	}
+	ownsScan := true
 	a.scanner.SetProgress("Updating media library")
 	defer func() {
-		a.scanner.SetProgress("")
-		a.scanner.SetScanning(false)
+		if ownsScan {
+			a.scanner.SetProgress("")
+			a.scanner.EndScan()
+		}
 	}()
 
 	a.scanner.EmitEvent(scanner.LibraryEvent{Type: "scan_started", Message: "Updating media library"})
@@ -1174,7 +1184,8 @@ func (a *API) scanOnStartup() {
 		// Fall back to full scan (which emits its own events)
 		// scanOnStartup owns the scan flag while the quick probe runs, but ScanAll
 		// acquires that flag itself.
-		a.scanner.SetScanning(false)
+		a.scanner.EndScan()
+		ownsScan = false
 		result, err := a.scanner.ScanAll()
 		if err != nil {
 			logger.API("Startup scan error: %v", err)
@@ -1250,7 +1261,8 @@ func (a *API) scanOnStartup() {
 	// If quick startup required fallback or found too many changes, do a full scan
 	if quickResult.FallbackFull {
 		logger.API("Quick startup requested full scan fallback")
-		a.scanner.SetScanning(false)
+		a.scanner.EndScan()
+		ownsScan = false
 		result, err := a.scanner.ScanAll()
 		if err != nil {
 			logger.API("Fallback scan error: %v", err)
@@ -1303,16 +1315,40 @@ func (a *API) serveAudio(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, song.FilePath)
 }
 
+// pathWithinDir reports whether candidate resolves inside root without escaping it,
+// including through symlinks.
+func pathWithinDir(root, candidate string) bool {
+	resolvedRoot, err := filepath.EvalSymlinks(filepath.Clean(root))
+	if err != nil {
+		resolvedRoot = filepath.Clean(root)
+	}
+	resolvedCandidate, err := filepath.EvalSymlinks(filepath.Clean(candidate))
+	if err != nil {
+		return false
+	}
+	rel, err := filepath.Rel(resolvedRoot, resolvedCandidate)
+	if err != nil || rel == "" {
+		return false
+	}
+	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
+}
+
 func (a *API) serveCover(w http.ResponseWriter, r *http.Request) {
 	pathOrID := strings.TrimPrefix(r.URL.Path, "/api/cover/")
 
-	// URL-decode the path (handles %5C for backslashes, %3A for colons, etc.)
+	// Decode one additional layer for legacy callers that encode separators
+	// inside the path segment. Reject NUL bytes and any escape from the cover
+	// directory after decoding.
 	decodedPath, err := url.PathUnescape(pathOrID)
 	if err != nil {
 		logger.API("Failed to URL-decode cover path: %s, error: %v", pathOrID, err)
-		decodedPath = pathOrID // Fall back to original if decode fails
+		decodedPath = pathOrID
 	}
 	pathOrID = decodedPath
+	if strings.ContainsRune(pathOrID, '\x00') {
+		respondError(w, http.StatusNotFound, "Cover not found")
+		return
+	}
 
 	// Check if the path looks like an absolute file path (for album/artist covers)
 	// Windows paths start with a drive letter (e.g., C:) or UNC (\\)
@@ -1322,24 +1358,18 @@ func (a *API) serveCover(w http.ResponseWriter, r *http.Request) {
 		strings.HasPrefix(pathOrID, "\\\\")
 
 	if isAbsolutePath {
-		// Normalize path separators for comparison
 		normalizedPath := filepath.Clean(pathOrID)
 		normalizedCoverDir := filepath.Clean(a.coverDir)
 
 		// Security check: verify path is within allowed directories
 		// 1. Check if within covers directory (for downloaded Spotify images)
 		// 2. Check if within configured scan folders (for embedded album art)
-		// NOTE: Append path separator to prevent prefix bypass (e.g., "covers-evil" matching "covers")
-		isAllowed := strings.HasPrefix(strings.ToLower(normalizedPath), strings.ToLower(normalizedCoverDir)+string(filepath.Separator)) ||
-			strings.EqualFold(normalizedPath, normalizedCoverDir)
+		isAllowed := pathWithinDir(normalizedCoverDir, normalizedPath)
 
-		if !isAllowed {
-			// Check if path is within any configured scan folder
+		if !isAllowed && a.db != nil {
 			scanFolders, _ := a.db.GetScanFolders()
 			for _, folder := range scanFolders {
-				normalizedFolder := filepath.Clean(folder.Path)
-				if strings.HasPrefix(strings.ToLower(normalizedPath), strings.ToLower(normalizedFolder)+string(filepath.Separator)) ||
-					strings.EqualFold(normalizedPath, normalizedFolder) {
+				if pathWithinDir(folder.Path, normalizedPath) {
 					isAllowed = true
 					break
 				}
@@ -1357,19 +1387,29 @@ func (a *API) serveCover(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// Relative IDs/nicknames are single filenames inside the cover directory.
+	if pathOrID == "" || pathOrID == "." || pathOrID == ".." ||
+		strings.ContainsAny(pathOrID, "/\\") {
+		respondError(w, http.StatusNotFound, "Cover not found")
+		return
+	}
+	coverPath := filepath.Join(a.coverDir, pathOrID+".jpg")
+
 	// Try as song ID - get the song to find its cover path
-	song, err := a.db.GetSongByID(pathOrID)
-	if err == nil && song.CoverPath != "" {
-		// Song has a cover path set - serve that file
-		if info, err := os.Stat(song.CoverPath); err == nil {
-			a.serveCoverFile(w, r, song.CoverPath, info)
-			return
+	if a.db != nil {
+		song, err := a.db.GetSongByID(pathOrID)
+		if err == nil && song.CoverPath != "" {
+			// Song.CoverPath comes from the database (trusted catalog metadata),
+			// not from the request path.
+			if info, err := os.Stat(song.CoverPath); err == nil {
+				a.serveCoverFile(w, r, song.CoverPath, info)
+				return
+			}
 		}
 	}
 
-	// Fallback: try legacy per-song cover file
-	coverPath := filepath.Join(a.coverDir, pathOrID+".jpg")
-	if info, err := os.Stat(coverPath); err == nil {
+	// Fallback: try legacy per-song cover file, rejecting symlink escapes.
+	if info, err := os.Stat(coverPath); err == nil && pathWithinDir(a.coverDir, coverPath) {
 		a.serveCoverFile(w, r, coverPath, info)
 		return
 	}
@@ -1943,6 +1983,12 @@ type EnrichmentProgress struct {
 
 // enrichGenresStream provides SSE streaming for genre enrichment progress
 func (a *API) enrichGenresStream(w http.ResponseWriter, r *http.Request) {
+	ctx, finish, ok := a.beginEnrichment(r.Context())
+	if !ok {
+		http.Error(w, "Application is shutting down", http.StatusServiceUnavailable)
+		return
+	}
+	defer finish()
 	// Set SSE headers
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
@@ -2021,7 +2067,7 @@ func (a *API) enrichGenresStream(w http.ResponseWriter, r *http.Request) {
 	for batch := 0; batch < totalBatches; batch++ {
 		// Check if client disconnected
 		select {
-		case <-r.Context().Done():
+		case <-ctx.Done():
 			logger.API("enrichGenresStream: Client disconnected")
 			return
 		default:
@@ -2056,26 +2102,31 @@ func (a *API) enrichGenresStream(w http.ResponseWriter, r *http.Request) {
 
 		logger.API("enrichGenresStream: Calling EnrichGenres for batch %d with %d songs", batch+1, len(songs))
 
-		// Create a channel to signal when LLM call completes
+		// Create a channel to signal when LLM call completes. The batch context
+		// is cancelled on disconnect and we wait for the call to observe it before
+		// returning, so the deferred provider.Close cannot race an in-flight call.
 		llmDone := make(chan struct{})
 		var genresMap map[string][]string
 		var llmErr error
+		batchCtx, cancelBatch := context.WithCancel(ctx)
 
 		// Run LLM call in goroutine
 		go func() {
-			genresMap, llmErr = provider.EnrichGenres(r.Context(), songs)
+			genresMap, llmErr = provider.EnrichGenres(batchCtx, songs)
 			close(llmDone)
 		}()
 
 		// Send keepalive events every 5 seconds while waiting for LLM
 		keepaliveTicker := time.NewTicker(5 * time.Second)
-		defer keepaliveTicker.Stop()
 
 	llmWait:
 		for {
 			select {
-			case <-r.Context().Done():
+			case <-ctx.Done():
 				logger.API("enrichGenresStream: Client disconnected during LLM call")
+				cancelBatch()
+				keepaliveTicker.Stop()
+				<-llmDone
 				return
 			case <-llmDone:
 				break llmWait
@@ -2086,6 +2137,7 @@ func (a *API) enrichGenresStream(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		keepaliveTicker.Stop()
+		cancelBatch()
 
 		logger.API("enrichGenresStream: EnrichGenres returned, err=%v, resultCount=%d", llmErr, len(genresMap))
 

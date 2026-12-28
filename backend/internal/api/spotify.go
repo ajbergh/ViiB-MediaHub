@@ -566,6 +566,10 @@ func (a *API) downloadAlbum(w http.ResponseWriter, r *http.Request) {
 		respondError(w, http.StatusBadRequest, "Missing spotifyId")
 		return
 	}
+	if !validation.IsValidSpotifyID(req.SpotifyID) {
+		respondError(w, http.StatusBadRequest, "Invalid spotifyId")
+		return
+	}
 
 	// Fetch tracks for the album
 	tracks, imageURL, err := a.fetchAlbumTracks(ctx, req.SpotifyID)
@@ -643,6 +647,10 @@ func (a *API) downloadPlaylist(w http.ResponseWriter, r *http.Request) {
 
 	if req.SpotifyID == "" {
 		respondError(w, http.StatusBadRequest, "Missing spotifyId")
+		return
+	}
+	if !validation.IsValidSpotifyID(req.SpotifyID) {
+		respondError(w, http.StatusBadRequest, "Invalid spotifyId")
 		return
 	}
 

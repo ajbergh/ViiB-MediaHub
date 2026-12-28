@@ -2,6 +2,7 @@
 package api
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/ajbergh/viib-mediahub/internal/db"
+	"github.com/ajbergh/viib-mediahub/internal/logger"
 	"github.com/ajbergh/viib-mediahub/internal/scanner"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -244,6 +246,10 @@ func (a *API) retryJobV2(w http.ResponseWriter, r *http.Request) {
 func (a *API) wakeJobScheduler() {
 	workers := schedulerWorkerCount(runtime.NumCPU())
 	a.jobSchedulerMu.Lock()
+	if a.jobSchedulerClosed {
+		a.jobSchedulerMu.Unlock()
+		return
+	}
 	if a.jobWake == nil {
 		// One slot per worker so a single wake can fan out to the whole pool.
 		a.jobWake = make(chan struct{}, workers)
@@ -251,10 +257,17 @@ func (a *API) wakeJobScheduler() {
 	wake := a.jobWake
 	if !a.jobSchedulerOn {
 		a.jobSchedulerOn = true
+		stop := make(chan struct{})
+		a.jobSchedulerStop = stop
+		ctx, cancel := context.WithCancel(context.Background())
+		a.jobSchedulerCtx = ctx
+		a.jobSchedulerCancel = cancel
 		for i := 0; i < workers; i++ {
-			go a.jobWorker(wake)
+			a.jobSchedulerWG.Add(1)
+			go a.jobWorker(wake, stop)
 		}
-		go a.jobSchedulerHeartbeat(wake)
+		a.jobSchedulerWG.Add(1)
+		go a.jobSchedulerHeartbeat(wake, stop)
 	}
 	a.jobSchedulerMu.Unlock()
 	for i := 0; i < workers; i++ {
@@ -265,28 +278,93 @@ func (a *API) wakeJobScheduler() {
 	}
 }
 
+// closeJobScheduler stops the worker pool and waits for in-flight jobs to exit.
+func (a *API) closeJobScheduler() {
+	a.jobSchedulerMu.Lock()
+	if a.jobSchedulerClosed {
+		a.jobSchedulerMu.Unlock()
+		return
+	}
+	a.jobSchedulerClosed = true
+	stop := a.jobSchedulerStop
+	cancel := a.jobSchedulerCancel
+	a.jobSchedulerMu.Unlock()
+	if stop != nil {
+		close(stop)
+	}
+	if cancel != nil {
+		cancel()
+	}
+	// Long-running scan jobs cannot be interrupted mid-file; bound shutdown so
+	// closing the API never hangs indefinitely. Analysis/stem jobs observe the
+	// scheduler context and exit promptly.
+	done := make(chan struct{})
+	go func() {
+		a.jobSchedulerWG.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		logger.API("Job scheduler shutdown timed out waiting for in-flight jobs")
+	}
+}
+
+// jobSchedulerBaseContext is the parent context for background jobs.
+func (a *API) jobSchedulerBaseContext() context.Context {
+	a.jobSchedulerMu.Lock()
+	defer a.jobSchedulerMu.Unlock()
+	if a.jobSchedulerCtx != nil {
+		return a.jobSchedulerCtx
+	}
+	return context.Background()
+}
+
 // jobSchedulerHeartbeat re-polls the durable queue so work is not stranded when
 // a transient database error ends a drain pass between explicit wake signals.
-func (a *API) jobSchedulerHeartbeat(wake chan struct{}) {
+func (a *API) jobSchedulerHeartbeat(wake chan struct{}, stop <-chan struct{}) {
+	defer a.jobSchedulerWG.Done()
 	ticker := time.NewTicker(schedulerIdlePollInterval)
 	defer ticker.Stop()
-	for range ticker.C {
+	for {
 		select {
-		case wake <- struct{}{}:
-		default:
+		case <-stop:
+			return
+		case <-ticker.C:
+			select {
+			case wake <- struct{}{}:
+			default:
+			}
 		}
 	}
 }
 
-func (a *API) jobWorker(wake <-chan struct{}) {
-	for range wake {
+func (a *API) jobWorker(wake <-chan struct{}, stop <-chan struct{}) {
+	defer a.jobSchedulerWG.Done()
+	for {
+		select {
+		case <-stop:
+			return
+		case <-wake:
+		}
 		for {
+			select {
+			case <-stop:
+				return
+			default:
+			}
 			job, err := a.db.ClaimNextQueuedJob("Starting job")
 			if errors.Is(err, sql.ErrNoRows) {
 				break
 			}
 			if err != nil {
 				break
+			}
+			select {
+			case <-stop:
+				_, _ = a.db.RequeueJob(job.ID, "Application shutting down", 0)
+				return
+			default:
 			}
 			a.runClaimedJob(job)
 		}
@@ -295,6 +373,12 @@ func (a *API) jobWorker(wake <-chan struct{}) {
 
 func (a *API) runClaimedJob(job db.Job) {
 	id := job.ID
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			logger.API("Job %s (%s) panicked: %v", id, job.Type, recovered)
+			_ = a.db.FailJob(id, "job_panic", fmt.Sprintf("Job failed unexpectedly: %v", recovered))
+		}
+	}()
 
 	switch job.Type {
 	case "full_scan":
@@ -330,9 +414,11 @@ func (a *API) runFullScanJob(id string) {
 		}
 	}()
 
+	defer func() {
+		a.scanner.Unsubscribe(subscription)
+		<-updatesDone
+	}()
 	result, err := a.scanner.ScanAll()
-	a.scanner.Unsubscribe(subscription)
-	<-updatesDone
 	if err != nil {
 		_ = a.db.FailJob(id, "scan_failed", err.Error())
 		return

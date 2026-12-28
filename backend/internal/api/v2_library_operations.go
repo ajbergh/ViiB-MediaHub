@@ -126,6 +126,8 @@ func (a *API) updateSongMetadataV2(w http.ResponseWriter, r *http.Request) {
 	respondV2JSON(w, http.StatusOK, song)
 }
 
+const maxAlbumMetadataSongIDs = 500
+
 func (a *API) updateAlbumMetadataV2(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 512*1024)
 	var request struct {
@@ -138,6 +140,14 @@ func (a *API) updateAlbumMetadataV2(w http.ResponseWriter, r *http.Request) {
 	}
 	if request.WriteBack {
 		respondV2Error(w, r, http.StatusNotImplemented, "tag_writeback_unavailable", "Source-file tag write-back is not enabled in this build; database metadata was not changed", false, nil)
+		return
+	}
+	if len(request.SongIDs) == 0 {
+		respondV2Error(w, r, http.StatusBadRequest, "invalid_request", "Album metadata patch requires at least one track", false, nil)
+		return
+	}
+	if len(request.SongIDs) > maxAlbumMetadataSongIDs {
+		respondV2Error(w, r, http.StatusBadRequest, "too_many_songs", "Album metadata patch is limited to 500 tracks", false, nil)
 		return
 	}
 	songs, err := a.db.UpdateAlbumMetadata(request.SongIDs, request.SongMetadataPatch)

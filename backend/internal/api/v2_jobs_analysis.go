@@ -305,7 +305,7 @@ func (a *API) deferPreparationClaimJob(id string) {
 
 // Cancellation must reach source reads and lease waits, not just track boundaries.
 func (a *API) analysisJobContext(id string) (context.Context, func()) {
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(a.jobSchedulerBaseContext())
 	done := make(chan struct{})
 	go func() {
 		defer close(done)

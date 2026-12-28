@@ -12,6 +12,7 @@ func (s *Scanner) Close() {
 			s.cancel()
 		}
 		s.rescanMutex.Unlock()
+		s.StopContinuousWatcher()
 		s.autoScanWg.Wait()
 		if s.backgroundScanner != nil {
 			s.backgroundScanner.Stop()
