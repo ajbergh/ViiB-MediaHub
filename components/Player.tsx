@@ -29,7 +29,7 @@ import React, { lazy, Suspense, useRef, useState } from 'react';
 import { useStore } from '../store';
 import { useAudioPlayer } from '../hooks/useAudioPlayer';
 import { podcastsAPI, type PodcastGlobalPlaybackSettings, type PodcastShowPlaybackSettings } from '../services/podcasts';
-import { Play, Pause, SkipBack, SkipForward, Repeat, Shuffle, Volume2, ListMusic, Maximize2, Minimize2, Pin, PinOff, SlidersHorizontal, Loader2, AlertCircle, RefreshCw, Wifi, Moon, Info, Bookmark } from 'lucide-react';
+import { Play, Pause, SkipBack, SkipForward, Repeat, Repeat1, Shuffle, Volume2, ListMusic, Maximize2, Minimize2, Pin, PinOff, SlidersHorizontal, Loader2, AlertCircle, RefreshCw, Wifi, Moon, Info, Bookmark } from 'lucide-react';
 import { formatTime, generateGradient, getAudioFormatInfo } from '../utils';
 import { ContextMenuType, Song } from '../types';
 import { Visualizer } from './Visualizer';
@@ -257,6 +257,10 @@ export const Player: React.FC = () => {
   const togglePlay = useStore(state => state.togglePlay);
   const nextSong = useStore(state => state.nextSong);
   const prevSong = useStore(state => state.prevSong);
+  const shuffleEnabled = useStore(state => state.shuffleEnabled);
+  const repeatMode = useStore(state => state.repeatMode);
+  const toggleShuffle = useStore(state => state.toggleShuffle);
+  const cycleRepeatMode = useStore(state => state.cycleRepeatMode);
   const volume = useStore(state => state.volume);
   const setVolume = useStore(state => state.setVolume);
   const isQueueOpen = useStore(state => state.isQueueOpen);
@@ -444,9 +448,9 @@ export const Player: React.FC = () => {
           isAlwaysOnTop={isSkinnyAlwaysOnTop}
           skipBackSeconds={globalPodcastSettings.skipBackSeconds}
           skipForwardSeconds={globalPodcastSettings.skipForwardSeconds}
-          onPrevious={prevSong}
+          onPrevious={() => prevSong()}
           onTogglePlay={togglePlay}
-          onNext={nextSong}
+          onNext={() => nextSong()}
           onSeek={seek}
           onVolumeChange={setVolume}
           onAlwaysOnTopChange={setSkinnyAlwaysOnTop}
@@ -617,16 +621,16 @@ export const Player: React.FC = () => {
         <div className="flex flex-col items-center gap-1.5">
             <div className="flex items-center gap-2 sm:gap-3 md:gap-5">
             <Button
+                onClick={toggleShuffle}
                 variant="ghost"
-                disabled
-                aria-disabled="true"
-                className="hidden md:inline-flex rounded-full p-1.5 text-text-secondary hover:text-text-main"
-                title="Not yet available"
-                aria-label="Shuffle (Not yet available)"
+                aria-pressed={shuffleEnabled}
+                className={`hidden md:inline-flex rounded-full p-1.5 ${shuffleEnabled ? 'text-accent-green bg-surface-2/60' : 'text-text-secondary hover:text-text-main'}`}
+                title={shuffleEnabled ? 'Shuffle on' : 'Shuffle off'}
+                aria-label={shuffleEnabled ? 'Shuffle on' : 'Shuffle off'}
             >
                 <Shuffle size={16} />
             </Button>
-            <Button onClick={prevSong} variant="ghost" className="rounded-full p-1.5 text-text-secondary hover:text-text-main" aria-label="Previous track">
+            <Button onClick={() => prevSong()} variant="ghost" className="rounded-full p-1.5 text-text-secondary hover:text-text-main" aria-label="Previous track">
                 <SkipBack size={19} className="fill-current" />
             </Button>
             {isPodcast && <Button onClick={() => seek(Math.max(0, currentTime - globalPodcastSettings.skipBackSeconds))}
@@ -663,7 +667,7 @@ export const Player: React.FC = () => {
                 title={`Forward ${globalPodcastSettings.skipForwardSeconds} seconds`} className="rounded-full px-1.5 py-1 text-xs font-semibold text-text-secondary hover:text-text-main">
                 +{globalPodcastSettings.skipForwardSeconds}s
             </Button>}
-            <Button onClick={nextSong} variant="ghost" className="rounded-full p-1.5 text-text-secondary hover:text-text-main" aria-label="Next track">
+            <Button onClick={() => nextSong()} variant="ghost" className="rounded-full p-1.5 text-text-secondary hover:text-text-main" aria-label="Next track">
                 <SkipForward size={19} className="fill-current" />
             </Button>
             {isPodcast && <label className="ml-1 text-xs text-text-secondary">
@@ -683,14 +687,14 @@ export const Player: React.FC = () => {
                 </select>
             </label>}
             <Button
+                onClick={cycleRepeatMode}
                 variant="ghost"
-                disabled
-                aria-disabled="true"
-                className="hidden md:inline-flex rounded-full p-1.5 text-text-secondary hover:text-text-main"
-                title="Not yet available"
-                aria-label="Repeat (Not yet available)"
+                aria-pressed={repeatMode !== 'off'}
+                className={`hidden md:inline-flex rounded-full p-1.5 ${repeatMode !== 'off' ? 'text-accent-green bg-surface-2/60' : 'text-text-secondary hover:text-text-main'}`}
+                title={repeatMode === 'one' ? 'Repeat one' : repeatMode === 'all' ? 'Repeat all' : 'Repeat off'}
+                aria-label={repeatMode === 'one' ? 'Repeat one' : repeatMode === 'all' ? 'Repeat all' : 'Repeat off'}
             >
-                <Repeat size={16} />
+                {repeatMode === 'one' ? <Repeat1 size={16} /> : <Repeat size={16} />}
             </Button>
             <Button
                 onClick={() => setQueueOpen(!isQueueOpen)}

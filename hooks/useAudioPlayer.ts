@@ -23,6 +23,7 @@
 
 import { getEventStreamURL } from '../services/eventStreamURL';
 import { useRef, useState, useEffect, useCallback } from 'react';
+import { nextQueueIndex } from '../lib/playbackOrder';
 import { useStore } from '../store';
 import { audioEngine } from '../lib/audio';
 import { PodcastProgressTracker } from '../lib/podcastProgressTracker';
@@ -583,8 +584,38 @@ export const useAudioPlayer = (options?: AudioPlayerOptions) => {
             // Same Song - Play/Pause Toggle
             if (isPlaying) {
                  if (currentPlayer.error) currentPlayer.load();
-                 // If paused, resume. 
-                 if (currentPlayer.paused) {
+                 const wasEnded = currentPlayer.ended;
+                 if (wasEnded) {
+                    // Repeat-one replays the same source; reset per-track state as a fresh start.
+                    currentPlayer.currentTime = 0;
+                    setCurrentTime(0);
+                    setDuration(currentSong.duration || currentPlayer.duration || 0);
+                    hasTriggeredPreload.current = null;
+                    hasFixedDuration.current = null;
+                    outroSkippedForRef.current = null;
+                    lastReportedTime.current = 0;
+                    if (currentSong.source === 'podcast') {
+                        void podcastProgressRef.current?.flush();
+                        podcastProgressRef.current = currentSong.podcastEpisodeId
+                            ? new PodcastProgressTracker(currentSong, message =>
+                                useStore.getState().showToast({ type: 'warning', message, duration: 5500 }))
+                            : null;
+                    }
+                    const playbackContext = resolvePlaybackContext(
+                        currentSong.playbackContext,
+                        listenTrackingRef.current?.context,
+                    );
+                    listenTrackingRef.current = currentSong.source === 'podcast' ? null : {
+                        songId: currentSong.id,
+                        songDuration: currentSong.duration || 0,
+                        accumulatedPlayTime: 0,
+                        lastMediaTime: 0,
+                        context: playbackContext,
+                        isTracking: true
+                    };
+                 }
+                 // If paused or replaying an ended track, resume.
+                 if (currentPlayer.paused || wasEnded) {
                     audioEngine.transition(null, currentPlayer, 0.3);
                  }
             } else {
@@ -661,7 +692,7 @@ export const useAudioPlayer = (options?: AudioPlayerOptions) => {
                         if (stillPlaying) togglePlay();
                         return;
                     }
-                    nextSong();
+                    nextSong(true);
                     return;
                 }
             }
@@ -681,7 +712,15 @@ export const useAudioPlayer = (options?: AudioPlayerOptions) => {
             // rather than a disposable Audio element whose buffer cannot be reused.
             const state = useStore.getState();
             if (currentSong?.source !== 'podcast' && state.audioSettings.gapless && dur > 0 && (dur - time) <= PRELOAD_THRESHOLD_SECONDS) {
-                const nextTrack = state.queue[state.currentSongIndex + 1];
+                const nextTrackIndex = nextQueueIndex({
+                    length: state.queue.length,
+                    currentIndex: state.currentSongIndex,
+                    shuffleOrder: state.shuffleOrder,
+                    repeatMode: state.repeatMode,
+                    automatic: true,
+                });
+                const nextTrack = nextTrackIndex !== null && nextTrackIndex !== state.currentSongIndex
+                    ? state.queue[nextTrackIndex] : undefined;
                 const inactivePlayer = activePlayerIndex.current === 0 ? secondaryRef.current : primaryRef.current;
                 if (nextTrack?.url && inactivePlayer && hasTriggeredPreload.current !== currentSong?.id) {
                     const generation = state.playbackGeneration;
@@ -689,7 +728,12 @@ export const useAudioPlayer = (options?: AudioPlayerOptions) => {
                         ? getEventStreamURL(nextTrack.url) : Promise.resolve(nextTrack.url);
                     void url.then(source => {
                         const latest = useStore.getState();
-                        if (latest.playbackGeneration !== generation || latest.queue[latest.currentSongIndex + 1]?.id !== nextTrack.id) return;
+                        if (latest.playbackGeneration !== generation
+                            || latest.queue !== state.queue
+                            || latest.shuffleOrder !== state.shuffleOrder
+                            || latest.repeatMode !== state.repeatMode
+                            || nextTrackIndex === null
+                            || latest.queue[nextTrackIndex]?.id !== nextTrack.id) return;
                         if (inactivePlayer.getAttribute('src') !== source) {
                             inactivePlayer.preload = 'auto';
                             inactivePlayer.src = source;
@@ -723,7 +767,7 @@ export const useAudioPlayer = (options?: AudioPlayerOptions) => {
                 if (stillPlaying) togglePlay();
                 return;
             }
-            nextSong();
+            nextSong(true);
             return;
         }
         if (currentSong) {
@@ -763,7 +807,7 @@ export const useAudioPlayer = (options?: AudioPlayerOptions) => {
             if (stillPlaying) togglePlay();
             return;
         }
-        nextSong();
+        nextSong(true);
     };
     
     // Seek needs to apply to active player

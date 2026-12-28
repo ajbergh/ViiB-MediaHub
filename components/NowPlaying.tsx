@@ -11,7 +11,7 @@
 
 import React, { useState, useEffect, useCallback, useId, useRef } from 'react';
 import { useStore, useAlbumCovers } from '../store';
-import { X, Play, Pause, SkipBack, SkipForward, Shuffle, PanelRightClose, PanelRightOpen, Activity, SlidersHorizontal, Volume2, Download, Loader2, CheckCircle, Layers, Maximize2, Minimize2, Info, Sparkles, FileText, Tag, Calendar, BarChart3, Clock, Radio, Disc, Mic2, Bookmark, ExternalLink } from 'lucide-react';
+import { X, Play, Pause, SkipBack, SkipForward, Shuffle, PanelRightClose, PanelRightOpen, Activity, SlidersHorizontal, Volume2, Download, Loader2, CheckCircle, Layers, Maximize2, Minimize2, Info, Sparkles, FileText, Tag, Calendar, BarChart3, Clock, Radio, Disc, Mic2, Bookmark, ExternalLink , Repeat, Repeat1 } from 'lucide-react';
 import { formatTime, getAudioFormatInfo } from '../utils';
 import { ContextMenuType, VisualizerMode } from '../types';
 import { api } from '../services/api';
@@ -42,6 +42,10 @@ export const NowPlaying: React.FC<Props> = ({ currentTime, duration, onSeek }) =
         togglePlay, 
         nextSong, 
         prevSong, 
+        shuffleEnabled,
+        repeatMode,
+        toggleShuffle,
+        cycleRepeatMode,
         volume, 
         setVolume, 
         setNowPlayingOpen,
@@ -820,19 +824,29 @@ export const NowPlaying: React.FC<Props> = ({ currentTime, duration, onSeek }) =
                                 <SlidersHorizontal size={20} />
                             </Button>
                             <Button
+                                onClick={toggleShuffle}
                                 variant="ghost"
-                                disabled
-                                aria-disabled="true"
-                                className="rounded-full p-2 text-text-secondary hover:text-text-main hover:bg-surface-1/40"
-                                aria-label="Shuffle (Not yet available)"
-                                title="Not yet available"
+                                aria-pressed={shuffleEnabled}
+                                className={`rounded-full p-2 ${shuffleEnabled ? 'text-accent-green bg-surface-1/40' : 'text-text-secondary hover:text-text-main hover:bg-surface-1/40'}`}
+                                aria-label={shuffleEnabled ? 'Shuffle on' : 'Shuffle off'}
+                                title={shuffleEnabled ? 'Shuffle on' : 'Shuffle off'}
                             >
                                 <Shuffle size={20} />
+                            </Button>
+                            <Button
+                                onClick={cycleRepeatMode}
+                                variant="ghost"
+                                aria-pressed={repeatMode !== 'off'}
+                                className={`rounded-full p-2 ${repeatMode !== 'off' ? 'text-accent-green bg-surface-1/40' : 'text-text-secondary hover:text-text-main hover:bg-surface-1/40'}`}
+                                aria-label={repeatMode === 'one' ? 'Repeat one' : repeatMode === 'all' ? 'Repeat all' : 'Repeat off'}
+                                title={repeatMode === 'one' ? 'Repeat one' : repeatMode === 'all' ? 'Repeat all' : 'Repeat off'}
+                            >
+                                {repeatMode === 'one' ? <Repeat1 size={20} /> : <Repeat size={20} />}
                             </Button>
                          </div>
 
                          <div className="flex items-center justify-center gap-3 sm:gap-6 md:gap-8 shrink-0">
-                             <Button onClick={prevSong} variant="ghost" className="rounded-full p-2" aria-label="Previous track">
+                             <Button onClick={() => prevSong()} variant="ghost" className="rounded-full p-2" aria-label="Previous track">
                                  <SkipBack size={32} className="fill-current" />
                              </Button>
                              <Button 
@@ -844,7 +858,7 @@ export const NowPlaying: React.FC<Props> = ({ currentTime, duration, onSeek }) =
                              >
                                  {isPlaying ? <Pause size={32} className="fill-current" /> : <Play size={32} className="fill-current ml-2" />}
                              </Button>
-                             <Button onClick={nextSong} variant="ghost" className="rounded-full p-2" aria-label="Next track">
+                             <Button onClick={() => nextSong()} variant="ghost" className="rounded-full p-2" aria-label="Next track">
                                  <SkipForward size={32} className="fill-current" />
                              </Button>
                          </div>

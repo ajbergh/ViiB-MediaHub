@@ -26,6 +26,7 @@ import type { AlbumMetadataPatch } from '../types';
 import { Song, Playlist, SmartMix, ArtistMetadata, AlbumMetadata, SpotifyProfile, LogEntry, AudioSettings, VisualizerMode, ContextMenuType, MilkdropSettings, HomeLayoutVariant, PlaybackContext, SidebarPreferences } from '../types';
 import { SmartPlaylistFilter, SmartPlaylistSource, SmartPlaylistValidation, DJPersona, DJSetPlan, DJPhaseResult, DJNarration } from '../services/api';
 import type { PartyStageLayout, VisualizerScene } from '../lib/visualizerScenes';
+import type { RepeatMode } from '../lib/playbackOrder';
 
 export interface PlayerSlice {
   isPlaying: boolean;
@@ -33,6 +34,9 @@ export interface PlayerSlice {
   currentSong: Song | null;
   currentSongIndex: number;
   queue: Song[];
+  shuffleEnabled: boolean;
+  shuffleOrder: number[] | null;
+  repeatMode: RepeatMode;
   volume: number;
   audioSettings: AudioSettings;
   isEqOpen: boolean;
@@ -59,8 +63,10 @@ export interface PlayerSlice {
   
   playSong: (song: Song, context?: Song[], playbackContext?: PlaybackContext, queueIndex?: number, autoplay?: boolean) => Promise<void>;
   togglePlay: () => void;
-  nextSong: () => void;
+  nextSong: (automatic?: boolean) => void;
   prevSong: () => void;
+  toggleShuffle: () => void;
+  cycleRepeatMode: () => void;
   setVolume: (vol: number) => void;
   addToQueue: (items: Song | Song[]) => void;
   playNext: (items: Song | Song[]) => void;

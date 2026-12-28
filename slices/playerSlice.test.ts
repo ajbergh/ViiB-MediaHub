@@ -267,3 +267,111 @@ describe('native Spotify audio transport', () => {
   expect(state.isPlaying).toBe(false);
  });
 });
+
+describe('shuffle and repeat', () => {
+ it('shuffles playback order without losing the current track and restores normal order when disabled', async () => {
+  const state = setup();
+  const tracks = [song('a'), song('b'), song('c'), song('d')];
+  await state.playSong(tracks[0], tracks);
+  state.toggleShuffle();
+  expect(state.shuffleEnabled).toBe(true);
+  expect(state.shuffleOrder[0]).toBe(0);
+  expect([...state.shuffleOrder].sort()).toEqual([0, 1, 2, 3]);
+  const expected = state.shuffleOrder[1];
+  state.nextSong();
+  await Promise.resolve();
+  expect(state.currentSongIndex).toBe(expected);
+  // Advancing again must use the existing shuffle order rather than reshuffling.
+  const expectedNext = state.shuffleOrder[2];
+  state.nextSong();
+  await Promise.resolve();
+  expect(state.currentSongIndex).toBe(expectedNext);
+  state.toggleShuffle();
+  expect(state.shuffleEnabled).toBe(false);
+  expect(state.shuffleOrder).toBeNull();
+ });
+
+ it('wraps with repeat-all, repeats the current track on natural end with repeat-one, and stops when repeat is off', async () => {
+  const state = setup();
+  const tracks = [song('a'), song('b')];
+  await state.playSong(tracks[1], tracks, undefined, 1);
+  state.nextSong(true);
+  await Promise.resolve();
+  expect(state.isPlaying).toBe(false);
+
+  state.repeatMode = 'all';
+  await state.playSong(tracks[1], tracks, undefined, 1);
+  state.nextSong(true);
+  await Promise.resolve();
+  expect(state.currentSongIndex).toBe(0);
+  expect(state.isPlaying).toBe(true);
+
+  state.repeatMode = 'one';
+  await state.playSong(tracks[0], tracks, undefined, 0);
+  state.nextSong(true);
+  await Promise.resolve();
+  expect(state.currentSong.id).toBe('a');
+  expect(state.currentSongIndex).toBe(0);
+  // Manual next still advances, wrapping at the end.
+  state.nextSong();
+  await Promise.resolve();
+  expect(state.currentSongIndex).toBe(1);
+  state.nextSong();
+  await Promise.resolve();
+  expect(state.currentSongIndex).toBe(0);
+ });
+
+ it('cycles repeat modes off -> all -> one -> off', () => {
+  const state = setup();
+  expect(state.repeatMode).toBe('off');
+  state.cycleRepeatMode(); expect(state.repeatMode).toBe('all');
+  state.cycleRepeatMode(); expect(state.repeatMode).toBe('one');
+  state.cycleRepeatMode(); expect(state.repeatMode).toBe('off');
+ });
+
+ it('remaps shuffle order when queue items are added, removed, or reordered', async () => {
+  const state = setup();
+  const tracks = [song('a'), song('b'), song('c'), song('d')];
+  await state.playSong(tracks[0], tracks);
+  state.toggleShuffle();
+  state.addToQueue(song('e'));
+  expect([...state.shuffleOrder].sort()).toEqual([0, 1, 2, 3, 4]);
+  state.removeFromQueue(0);
+  expect(state.currentSongIndex).toBeGreaterThanOrEqual(0);
+  expect(state.currentSongIndex).toBeLessThan(4);
+  expect(state.queue.map((s: Song) => s.id)).toEqual(['b', 'c', 'd', 'e']);
+  expect([...state.shuffleOrder].sort()).toEqual([0, 1, 2, 3]);
+  expect(state.shuffleOrder.indexOf(state.currentSongIndex)).toBeGreaterThanOrEqual(0);
+  state.reorderQueue(1, 3);
+  expect([...state.shuffleOrder].sort()).toEqual([0, 1, 2, 3]);
+ });
+
+ it('continues with the next shuffled track when removing the current track', async () => {
+  const state = setup();
+  const tracks = [song('a'), song('b'), song('c'), song('d')];
+  await state.playSong(tracks[0], tracks);
+  state.toggleShuffle();
+  const expectedNextIndex = state.shuffleOrder[1];
+  const expectedNextId = state.queue[expectedNextIndex].id;
+  state.removeFromQueue(state.currentSongIndex);
+  await Promise.resolve();
+  expect(state.currentSong.id).toBe(expectedNextId);
+  const expectedFollowingIndex = state.shuffleOrder[state.shuffleOrder.indexOf(state.currentSongIndex) + 1]
+   ?? state.shuffleOrder[0];
+  state.nextSong();
+  await Promise.resolve();
+  expect(state.currentSong.id).toBe(state.queue[expectedFollowingIndex].id);
+ });
+
+ it('starts queue playback from nextSong when selection was cleared', async () => {
+  const state = setup();
+  const tracks = [song('a'), song('b')];
+  state.queue = tracks;
+  state.currentSongIndex = -1;
+  state.currentSong = null;
+  state.nextSong();
+  await Promise.resolve();
+  expect(state.currentSong.id).toBe('a');
+  expect(state.currentSongIndex).toBe(0);
+ });
+});
