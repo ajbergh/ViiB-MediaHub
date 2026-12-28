@@ -11,15 +11,17 @@
 #
 # Usage:
 #   .\scripts\build-wails.ps1
-#   .\scripts\build-wails.ps1 -Debug    # Enable debug mode
-#   .\scripts\build-wails.ps1 -Clean    # Clean build artifacts first
+#   .\scripts\build-wails.ps1 -Debug                # Enable debug mode
+#   .\scripts\build-wails.ps1 -Clean                # Clean build artifacts first
+#   .\scripts\build-wails.ps1 -ReinstallFrontend    # Force npm ci reinstall
 #
 # For web-embedded build (browser-based), use: .\scripts\build.ps1
 
 param(
     [switch]$Debug,
     [switch]$Clean,
-    [switch]$SkipFrontend
+    [switch]$SkipFrontend,
+    [switch]$ReinstallFrontend
 )
 
 $ErrorActionPreference = "Stop"
@@ -140,16 +142,78 @@ if (-not $SkipFrontend) {
     
     Push-Location $projectRoot
     try {
-        # Restore the lockfile's dependency tree, including build tools. An
-        # existing node_modules directory may be stale or missing executable shims.
-        Write-Host "  Installing npm dependencies from lockfile..." -ForegroundColor Gray
-        npm ci --include=dev
-        if ($LASTEXITCODE -ne 0) { throw "npm ci failed" }
-        
+        # Verify the local dependency tree before deciding whether a destructive
+        # `npm ci` is needed. On Windows, a running Vite dev server or editor
+        # process keeps node_modules/@esbuild/.../esbuild.exe open, so an
+        # unconditional npm ci fails with EPERM while unlinking it.
+        $nodeModulesDir = Join-Path $projectRoot "node_modules"
+        $lockfile = Join-Path $projectRoot "package-lock.json"
+        $packageFile = Join-Path $projectRoot "package.json"
+        $lockMarker = Join-Path $nodeModulesDir ".viib-lock-hash"
+        $requiredTools = @(
+            (Join-Path $nodeModulesDir "vite\bin\vite.js"),
+            (Join-Path $nodeModulesDir "esbuild\bin\esbuild"),
+            (Join-Path $nodeModulesDir "typescript\bin\tsc"),
+            (Join-Path $nodeModulesDir ".package-lock.json")
+        )
+        $toolsPresent = ($requiredTools | Where-Object { -not (Test-Path $_) }).Count -eq 0
+        $lockHash = ""
+        if (Test-Path $lockfile) {
+            $lockHash += (Get-FileHash -Path $lockfile -Algorithm SHA256).Hash
+        }
+        if (Test-Path $packageFile) {
+            $lockHash += ":" + (Get-FileHash -Path $packageFile -Algorithm SHA256).Hash
+        }
+        $needsInstall = $ReinstallFrontend -or -not $toolsPresent
+
+        if (-not $needsInstall -and (Test-Path $lockMarker)) {
+            $installedHash = (Get-Content -Path $lockMarker -Raw).Trim()
+            if ($installedHash -ne $lockHash) {
+                $needsInstall = $true
+            }
+        }
+
+        if (-not $needsInstall -and -not (Test-Path $lockMarker)) {
+            # Existing install predates the marker. Validate declared packages
+            # once and adopt it if npm reports a complete tree. Keep Windows
+            # PowerShell 5.1 from treating benign native stderr as terminating.
+            $previousErrorAction = $ErrorActionPreference
+            $ErrorActionPreference = "Continue"
+            try {
+                npm ls --include=dev --depth=0 --silent *> $null
+                $npmListExit = $LASTEXITCODE
+            } finally {
+                $ErrorActionPreference = $previousErrorAction
+            }
+            if ($npmListExit -ne 0) {
+                $needsInstall = $true
+            } else {
+                Set-Content -Path $lockMarker -Value $lockHash -Encoding ascii
+            }
+        }
+
+        if ($needsInstall) {
+            Write-Host "  Installing npm dependencies from lockfile..." -ForegroundColor Gray
+            npm ci --include=dev
+            if ($LASTEXITCODE -ne 0) {
+                Write-Host "  npm ci could not replace node_modules (a running dev server or editor may be locking esbuild.exe)." -ForegroundColor Yellow
+                Write-Host "  Retrying with npm install so locked files can be reused..." -ForegroundColor Yellow
+                npm install --include=dev --no-audit --no-fund
+                if ($LASTEXITCODE -ne 0) {
+                    throw "npm dependency install failed. Stop running Vite/dev-server processes that use this project's node_modules and retry, or build with -SkipFrontend after 'npm run build' succeeds."
+                }
+            }
+            if (Test-Path $nodeModulesDir) {
+                Set-Content -Path $lockMarker -Value $lockHash -Encoding ascii
+            }
+        } else {
+            Write-Host "  npm dependencies are up to date; skipping reinstall" -ForegroundColor Gray
+        }
+
         # Build frontend
         npm run build
         if ($LASTEXITCODE -ne 0) { throw "Frontend build failed" }
-        
+
         Write-Host "  Frontend built successfully" -ForegroundColor Green
     } finally {
         Pop-Location
