@@ -12,6 +12,10 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   variant?: ButtonVariant;
   accent?: ViibAccent;
   size?: ButtonSize;
+  /** Toggle state for ghost/icon controls (replaces conflicting ghost colors). */
+  active?: boolean;
+  /** Optional active color treatment; defaults to the playback-green pill. */
+  activeClassName?: string;
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
 }
@@ -20,6 +24,8 @@ export const Button: React.FC<ButtonProps> = ({
   variant = 'secondary',
   accent = 'brand',
   size = 'md',
+  active = false,
+  activeClassName,
   leftIcon,
   rightIcon,
   className,
@@ -67,8 +73,18 @@ export const Button: React.FC<ButtonProps> = ({
     'bg-transparent text-text-secondary ' +
     'hover:bg-surface-hover hover:text-text-main';
 
+  const activeGhost = activeClassName ??
+    'bg-accent-green text-surface-0 shadow-md shadow-accent-green/25 ring-1 ring-accent-green/70 ' +
+    'hover:bg-brand-hover hover:text-surface-0';
+
   const variantClass =
-    variant === 'primary' ? primary : variant === 'secondary' ? secondary : ghost;
+    variant === 'primary'
+      ? primary
+      : variant === 'secondary'
+      ? secondary
+      : active
+      ? activeGhost
+      : ghost;
 
   return (
     <button
