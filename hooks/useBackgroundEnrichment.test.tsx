@@ -27,8 +27,8 @@ it('pauses both workers after a swallowed 429 and retries the same artist after 
  vi.spyOn(api, 'getNextAlbumMetadata').mockResolvedValue(null);
  const fetchMock = vi.fn().mockResolvedValueOnce(new Response('{}', {status:429, headers:{'Retry-After':'90'}})).mockResolvedValue(new Response('{}'));
  vi.stubGlobal('fetch', fetchMock);
- const artist = vi.fn(async () => {try {await backendSpotifyFetch('/search?q=artist');} catch { /* store actions consume errors */ }});
- const album = vi.fn(async () => {});
+ const artist = vi.fn(async () => {try {await backendSpotifyFetch('/search?q=artist');} catch { /* store actions consume errors */ } return true;});
+ const album = vi.fn(async () => true);
  useStore.setState({backendAvailable:true, fetchArtistMetadata:artist, fetchAlbumMetadata:album, artistMetadata:{}, songs:[{id:'rate-limit-fixture',artist:'Rate Limit Artist',album:'Fixture'} as any]});
  useStore.getState().setSpotifyConnected(true);
  root = createRoot(document.createElement('div'));
@@ -49,7 +49,7 @@ it('does not schedule another album after rejection during pending enrichment',a
  vi.useFakeTimers();
  vi.spyOn(api,'getNextAlbumMetadata').mockResolvedValue({albumName:'Album',artistName:'Artist'} as any);
  let finish!:()=>void;
- const enrichment=vi.fn(()=>new Promise<void>(resolve=>{finish=resolve;}));
+ const enrichment=vi.fn(()=>new Promise<boolean>(resolve=>{finish=()=>resolve(true);}));
  useStore.setState({backendAvailable:true,fetchAlbumMetadata:enrichment});
  useStore.getState().setSpotifyConnected(true);
  root=createRoot(document.createElement('div'));
@@ -66,7 +66,7 @@ it('prioritizes visible albums and leaves one worker to process the backlog', as
  (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
  vi.useFakeTimers();
  const backlog = vi.spyOn(api, 'getNextAlbumMetadata').mockResolvedValue(null);
- const enrich = vi.fn(async () => {});
+ const enrich = vi.fn(async () => true);
  const albums = [
    { name: 'Plex cover', artist: 'Artist', songCount: 1, plexBacked: true },
    { name: 'Visible', artist: 'Artist', songCount: 1 },

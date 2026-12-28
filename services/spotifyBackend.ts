@@ -62,7 +62,7 @@ export async function backendSpotifyFetch(resource: string, signal?: AbortSignal
         unsubscribe();
         signal?.removeEventListener('abort', abort);
     };
-    if (!response.ok) cleanup();
+    if (!response.ok || response.status === 204 || response.body === null) cleanup();
     if (useStore.getState().spotifySessionGeneration !== generation || signal?.aborted) {
         cleanup();
         assertSpotifySession(generation);

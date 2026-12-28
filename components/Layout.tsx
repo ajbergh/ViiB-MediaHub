@@ -17,8 +17,8 @@ import { useKeyboardNavigation } from '../hooks/useKeyboardNavigation';
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const location = useLocation();
-  useKeyboardNavigation();
   const isDJRoute = location.pathname === '/dj';
+  useKeyboardNavigation(!isDJRoute);
   const isSkinnyMode = useStore((state) => state.isSkinnyMode);
   const isSkinnyAlwaysOnTop = useStore((state) => state.isSkinnyAlwaysOnTop);
 

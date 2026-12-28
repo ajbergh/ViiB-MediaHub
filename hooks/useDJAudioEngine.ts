@@ -280,6 +280,10 @@ export function useDJAudioEngine(): UseDJAudioEngineReturn {
       engine.setTempo('B', initialState.djDeckB.tempo);
       engine.setCueEnabled('B', initialState.djDeckB.cueEnabled);
       
+      engine.setKeyLock('A', initialState.djMixer.keyLockA);
+      engine.setKeyLock('B', initialState.djMixer.keyLockB);
+      engine.refreshAutoGain('A');
+      engine.refreshAutoGain('B');
       const beatFX = initialState.djMixer.beatFX;
       engine.setBeatFX(
         beatFX.target,
@@ -942,6 +946,8 @@ export function useDJAudioEngineSync(): void {
       beatFXDepth: 0.45,
       keyLockA: false as boolean,
       keyLockB: false as boolean,
+      autoGainA: false as boolean,
+      autoGainB: false as boolean,
     };
 
     const syncToEngine = (state: ReturnType<typeof useStore.getState>, prevState?: ReturnType<typeof useStore.getState>) => {
@@ -992,6 +998,8 @@ export function useDJAudioEngineSync(): void {
         beatFXDepth: state.djMixer.beatFX.depth,
         keyLockA: state.djMixer.keyLockA,
         keyLockB: state.djMixer.keyLockB,
+        autoGainA: state.djMixer.autoGainA,
+        autoGainB: state.djMixer.autoGainB,
       };
 
       // Crossfader & master
@@ -1035,6 +1043,9 @@ export function useDJAudioEngineSync(): void {
       if (next.keyLockA !== prev.keyLockA) engine.setKeyLock('A', next.keyLockA);
       if (next.keyLockB !== prev.keyLockB) engine.setKeyLock('B', next.keyLockB);
 
+      if (next.autoGainA !== prev.autoGainA) engine.refreshAutoGain('A');
+      if (next.autoGainB !== prev.autoGainB) engine.refreshAutoGain('B');
+
       if (
         next.beatFXEnabled !== prev.beatFXEnabled ||
         next.beatFXTarget !== prev.beatFXTarget ||
@@ -1050,6 +1061,25 @@ export function useDJAudioEngineSync(): void {
           next.beatFXDepth,
           getBeatFXBpm(state, next.beatFXTarget),
         );
+        // Beat FX shares the deck FX nodes. When Beat FX is turned off (or moved
+        // away from a deck), restore that deck's persisted FX settings.
+        const restore = (deck: DeckId) => {
+          const fx = deck === 'A' ? state.djDeckA?.fx : state.djDeckB?.fx;
+          if (!fx) return;
+          engine.setFilterFX(deck, fx.filter.enabled, fx.filter.type, fx.filter.frequency, fx.filter.resonance);
+          engine.setDelayFX(deck, fx.delay.enabled, fx.delay.time, fx.delay.feedback, fx.delay.mix);
+          engine.setReverbFX(deck, fx.reverb.enabled, fx.reverb.roomSize, fx.reverb.damping, fx.reverb.mix);
+          engine.setFlangerFX(deck, fx.flanger.enabled, fx.flanger.rate, fx.flanger.depth, fx.flanger.feedback);
+        };
+        if (!next.beatFXEnabled) {
+          restore('A');
+          restore('B');
+        } else if (next.beatFXTarget !== prev.beatFXTarget) {
+          // Beat FX on "master" covers both decks; a deck target covers only one.
+          // Restore any deck the new target no longer controls.
+          if (next.beatFXTarget === 'A') restore('B');
+          else if (next.beatFXTarget === 'B') restore('A');
+        }
       }
 
       prev = next;

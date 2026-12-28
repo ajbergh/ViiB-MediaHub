@@ -28,7 +28,7 @@ let root: Root;
 
 beforeEach(() => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-    useStore.setState({ spotifyConnected: false, songs: [firstSong], fetchArtistMetadata: vi.fn(async () => {}), fetchAlbumMetadata: vi.fn(async () => {}) });
+    useStore.setState({ spotifyConnected: false, songs: [firstSong], fetchArtistMetadata: vi.fn(async () => true), fetchAlbumMetadata: vi.fn(async () => true) });
     host = document.createElement('div');
     document.body.appendChild(host);
     root = createRoot(host);

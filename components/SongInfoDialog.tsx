@@ -111,11 +111,11 @@ const SongInfoEditor: React.FC = () => {
         title: editTitle.trim(),
         artist: editArtist.trim(),
         album: editAlbum.trim(),
-        albumArtist: editAlbumArtist.trim() || undefined,
-        trackNumber: editTrackNumber !== '' ? Number(editTrackNumber) : undefined,
-        discNumber: editDiscNumber !== '' ? Number(editDiscNumber) : undefined,
-        year: editYear !== '' ? Number(editYear) : undefined,
-        genre: genresArray.length > 0 ? genresArray : undefined,
+        albumArtist: editAlbumArtist.trim(),
+        trackNumber: editTrackNumber !== '' ? Number(editTrackNumber) : 0,
+        discNumber: editDiscNumber !== '' ? Number(editDiscNumber) : 0,
+        year: editYear !== '' ? Number(editYear) : 0,
+        genre: genresArray,
       });
 
       showToast({ type: 'success', message: `Saved tags for "${editTitle.trim()}"` });

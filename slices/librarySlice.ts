@@ -64,6 +64,8 @@ const SCAN_LIBRARY_REFRESH_INTERVAL_MS = 3000;
 const IDLE_MIX_DEBOUNCE_MS = 400;
 const SCAN_MIX_DEBOUNCE_MS = 1500;
 
+const playlistUpdateQueues = new Map<string, Promise<void>>();
+
 export const createLibrarySlice: StateCreator<AppState, [], [], LibrarySlice> = (set, get) => {
   const libraryIndex = new LibraryIndex();
   const albumRequests = new Map<string, number>();
@@ -410,22 +412,25 @@ export const createLibrarySlice: StateCreator<AppState, [], [], LibrarySlice> = 
   },
 
   addToPlaylist: (playlistId, songId) => {
-      const { backendAvailable } = get();
-      set((state) => {
-          const updated = state.playlists.map(p => 
-            p.id === playlistId ? { ...p, songIds: [...p.songIds, songId] } : p
-          );
-          // Sync with DB
-          const playlist = updated.find(p => p.id === playlistId);
-          if (playlist) {
-              if (backendAvailable) {
-                  backendService.updatePlaylist(playlist).catch(e => console.error('Failed to update playlist on backend:', e));
-              } else {
-                  libraryService.savePlaylist(playlist).catch(console.error);
-              }
-          }
-
-          return { playlists: updated };
+      const { backendAvailable, showToast } = get();
+      const existing = get().playlists.find(playlist => playlist.id === playlistId);
+      if (!existing) return;
+      const updatedPlaylist = { ...existing, songIds: [...existing.songIds, songId] };
+      set(state => ({
+          playlists: state.playlists.map(playlist => playlist.id === playlistId ? updatedPlaylist : playlist)
+      }));
+      const persist = backendAvailable
+          ? () => backendService.updatePlaylist(updatedPlaylist)
+          : () => libraryService.savePlaylist(updatedPlaylist);
+      // Serialize full-record writes per playlist so rapid adds cannot race.
+      const previous = playlistUpdateQueues.get(playlistId) ?? Promise.resolve();
+      const next: Promise<void> = previous.catch(() => undefined).then(persist).catch((error: unknown) => {
+          console.error('Failed to update playlist on backend:', error);
+          showToast({ type: 'error', message: 'Failed to save playlist change' });
+      });
+      playlistUpdateQueues.set(playlistId, next);
+      void next.finally(() => {
+          if (playlistUpdateQueues.get(playlistId) === next) playlistUpdateQueues.delete(playlistId);
       });
   },
 
@@ -550,27 +555,36 @@ export const createLibrarySlice: StateCreator<AppState, [], [], LibrarySlice> = 
       const existing = songs.find(s => s.id === songId);
       if (!existing) throw new Error(`Unknown song: ${songId}`);
 
-      const updatedSong = { ...existing, ...patch };
+      const normalizedPatch: Partial<Song> = { ...patch };
+      if ('year' in patch) {
+          normalizedPatch.year = patch.year;
+          normalizedPatch.originalYear = patch.year;
+      }
+      if ('genre' in patch && patch.genre === undefined) normalizedPatch.genre = [];
+      if ('albumArtist' in patch && patch.albumArtist === undefined) normalizedPatch.albumArtist = '';
+      if ('trackNumber' in patch && patch.trackNumber === undefined) normalizedPatch.trackNumber = 0;
+      if ('discNumber' in patch && patch.discNumber === undefined) normalizedPatch.discNumber = 0;
+      const updatedSong = { ...existing, ...normalizedPatch };
       if (backendAvailable) {
           const backendPatch: Record<string, any> = {};
           if (patch.title !== undefined) backendPatch.title = patch.title;
           if (patch.artist !== undefined) backendPatch.artist = patch.artist;
           if (patch.album !== undefined) backendPatch.album = patch.album;
-          if (patch.albumArtist !== undefined) backendPatch.albumArtist = patch.albumArtist;
-          if (patch.trackNumber !== undefined) backendPatch.trackNumber = patch.trackNumber;
-          if (patch.discNumber !== undefined) backendPatch.discNumber = patch.discNumber;
-          if (patch.year !== undefined) backendPatch.year = patch.year;
-          if (patch.genre !== undefined) backendPatch.genre = patch.genre;
+          if ('albumArtist' in patch) backendPatch.albumArtist = patch.albumArtist ?? '';
+          if ('trackNumber' in patch) backendPatch.trackNumber = patch.trackNumber ?? 0;
+          if ('discNumber' in patch) backendPatch.discNumber = patch.discNumber ?? 0;
+          if ('year' in patch) backendPatch.year = patch.year ?? 0;
+          if ('genre' in patch) backendPatch.genre = patch.genre ?? [];
 
           await libraryOperationsV2.updateSongMetadata(songId, backendPatch);
       } else {
           await libraryService.saveSongs([updatedSong]);
       }
       set((state) => ({
-          songs: patchCatalogSong(state.songs, songId, patch),
-          currentSong: state.currentSong?.id === songId ? { ...state.currentSong, ...patch } : state.currentSong,
-          queue: state.queue.map(s => s.id === songId ? { ...s, ...patch } : s),
-          songInfoModalSong: state.songInfoModalSong?.id === songId ? { ...state.songInfoModalSong, ...patch } : state.songInfoModalSong,
+          songs: patchCatalogSong(state.songs, songId, normalizedPatch),
+          currentSong: state.currentSong?.id === songId ? { ...state.currentSong, ...normalizedPatch } : state.currentSong,
+          queue: state.queue.map(s => s.id === songId ? { ...s, ...normalizedPatch } : s),
+          songInfoModalSong: state.songInfoModalSong?.id === songId ? { ...state.songInfoModalSong, ...normalizedPatch } : state.songInfoModalSong,
       }));
       if (affectsSmartMixes({ before: existing, after: updatedSong })) scheduleMixes();
   },
@@ -623,7 +637,7 @@ export const createLibrarySlice: StateCreator<AppState, [], [], LibrarySlice> = 
   fetchArtistMetadata: async (artistName) => {
       const state = get();
       const generation = state.spotifySessionGeneration;
-      if (state.artistMetadata[artistName] || state.fetchingArtists.has(artistName)) return;
+      if (state.artistMetadata[artistName] || state.fetchingArtists.has(artistName)) return true;
 
       // Check if we've already checked Spotify and found nothing (cached "not found")
       try {
@@ -642,12 +656,12 @@ export const createLibrarySlice: StateCreator<AppState, [], [], LibrarySlice> = 
                       }
                   }
               }));
-              return;
+              return true;
           }
           if (cached?.spotifyChecked && !cached.spotifyFound) {
               // Already checked, Spotify had nothing - don't re-query
               console.log(`📦 Artist "${artistName}" already checked - Spotify had no results`);
-              return;
+              return true;
           }
           // If we have cached data with an image, use it
           if (cached?.spotifyFound && (cached.localImagePath || cached.imageUrl)) {
@@ -667,7 +681,7 @@ export const createLibrarySlice: StateCreator<AppState, [], [], LibrarySlice> = 
                       }
                   }
               }));
-              return;
+              return true;
           }
       } catch (e) {
           console.warn(`Cache lookup error for artist "${artistName}":`, e);
@@ -745,6 +759,7 @@ export const createLibrarySlice: StateCreator<AppState, [], [], LibrarySlice> = 
               }
               return { fetchingArtists: newFetching };
           });
+          return true;
       } catch (error) {
           console.error(`Failed to fetch artist metadata for "${artistName}":`, error);
           set((s) => {
@@ -752,6 +767,7 @@ export const createLibrarySlice: StateCreator<AppState, [], [], LibrarySlice> = 
               newFetching.delete(artistName);
               return { fetchingArtists: newFetching };
           });
+          return false;
       }
   },
 
@@ -760,7 +776,7 @@ export const createLibrarySlice: StateCreator<AppState, [], [], LibrarySlice> = 
       const state = get();
       const generation = state.spotifySessionGeneration;
       
-      if (!state.spotifyConnected || state.albumMetadata[key] || albumRequests.get(key) === generation) return;
+      if (!state.spotifyConnected || state.albumMetadata[key] || albumRequests.get(key) === generation) return true;
       albumRequests.set(key, generation);
       set(s => ({ fetchingAlbums: new Set(s.fetchingAlbums).add(key) }));
 
@@ -770,7 +786,7 @@ export const createLibrarySlice: StateCreator<AppState, [], [], LibrarySlice> = 
           const fetchedAt = cached?.fetchedAt ?? 0;
           const timestampMs = fetchedAt < 10_000_000_000 ? fetchedAt * 1000 : fetchedAt;
           if (cached?.spotifyChecked && !cached.spotifyFound &&
-              Date.now() - timestampMs < 30 * 24 * 60 * 60 * 1000) return;
+              Date.now() - timestampMs < 30 * 24 * 60 * 60 * 1000) return true;
 
           const data = await SpotifyService.searchAlbum(albumName, artistName);
           assertSpotifySession(generation);
@@ -798,7 +814,7 @@ export const createLibrarySlice: StateCreator<AppState, [], [], LibrarySlice> = 
           await api.saveAlbumMetadata(cacheEntry).catch(error => {
               console.warn('Failed to cache album metadata:', error);
           });
-          if (get().spotifySessionGeneration !== generation) return;
+          if (get().spotifySessionGeneration !== generation) return false;
 
           if (data) {
               set(s => ({ albumMetadata: { ...s.albumMetadata, [key]: data } }));
@@ -808,10 +824,12 @@ export const createLibrarySlice: StateCreator<AppState, [], [], LibrarySlice> = 
                   });
               }
           }
+          return true;
       } catch (error) {
           if (get().spotifySessionGeneration === generation) {
               console.error('Failed to fetch album metadata:', albumName, error);
           }
+          return false;
       } finally {
           if (albumRequests.get(key) === generation) {
               albumRequests.delete(key);

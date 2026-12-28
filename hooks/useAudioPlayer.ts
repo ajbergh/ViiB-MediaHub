@@ -173,8 +173,13 @@ export const useAudioPlayer = (options?: AudioPlayerOptions) => {
                 console.warn('[AudioPlayer] Failed to route output device', error);
             }
         };
-        void applySink(primaryRef.current);
-        void applySink(secondaryRef.current);
+        const route = async () => {
+            const applied = await audioEngine.setOutputDevice(audioSettings.mainOutputDevice || '');
+            if (applied) return;
+            await applySink(primaryRef.current);
+            await applySink(secondaryRef.current);
+        };
+        void route();
     }, [audioSettings.mainOutputDevice]);
     
     // Network recovery detection — all state via getState() to avoid stale closures
@@ -434,15 +439,29 @@ export const useAudioPlayer = (options?: AudioPlayerOptions) => {
         };
     }, []);
 
+    // Register the two physical transports once while the Player is mounted, and
+    // detach them from the Web Audio graph on unmount (for example, on /dj).
+    useEffect(() => {
+        const primary = primaryRef.current;
+        const secondary = secondaryRef.current;
+        if (!primary || !secondary) return;
+        audioEngine.register(primary);
+        audioEngine.register(secondary);
+        return () => {
+            audioEngine.cancelCleanup(primary);
+            audioEngine.cancelCleanup(secondary);
+            primary.pause();
+            secondary.pause();
+            audioEngine.unregister(primary);
+            audioEngine.unregister(secondary);
+        };
+    }, []);
+
     // Playback Logic (Transition Handling)
     useEffect(() => {
         const primary = primaryRef.current;
         const secondary = secondaryRef.current;
         if (!primary || !secondary) return;
-        
-        // Register both with the engine
-        audioEngine.register(primary);
-        audioEngine.register(secondary);
 
         if (!currentSong) {
             void podcastProgressRef.current?.flush();
