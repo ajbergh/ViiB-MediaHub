@@ -29,6 +29,7 @@ import { api } from '../services/api';
 import { AudioSettings, MilkdropSettings } from '../types';
 import { managedObjectUrls } from '../lib/playbackLifecycle';
 import { nextFavoriteScene, starterVisualizerScenes, type VisualizerScene } from '../lib/visualizerScenes';
+import { appendToShuffleOrder, createShuffleOrder, insertIntoShuffleOrder, nextQueueIndex, previousQueueIndex, removeFromShuffleOrder, reorderShuffleOrder } from '../lib/playbackOrder';
 
 // Maximum retry attempts for streaming errors
 const MAX_RETRY_ATTEMPTS = 3;
@@ -106,6 +107,9 @@ export const createPlayerSlice: StateCreator<AppState, [], [], PlayerSlice> = (s
     currentSong: null,
     currentSongIndex: -1,
     queue: [],
+    shuffleEnabled: false,
+    shuffleOrder: null,
+    repeatMode: 'off',
     volume: 0.8,
     audioSettings: {
         crossfadeDuration: 0,
@@ -303,6 +307,16 @@ export const createPlayerSlice: StateCreator<AppState, [], [], PlayerSlice> = (s
             }
         }
 
+        const playbackState = get();
+        const sameQueue = playbackState.queue.length === finalQueue.length
+            && playbackState.queue.every((item, index) => item.id === finalQueue[index].id);
+        let shuffleOrder = playbackState.shuffleOrder;
+        if (!playbackState.shuffleEnabled) {
+            shuffleOrder = null;
+        } else if (!sameQueue || !shuffleOrder || shuffleOrder.length !== finalQueue.length) {
+            shuffleOrder = createShuffleOrder(finalQueue.length, validIndex);
+        }
+
         set(state => {
             const trackChanged = state.currentSong?.id !== playableSong.id || state.currentSongIndex !== validIndex;
             const scene = trackChanged && state.isPartyMode && state.partySceneRotationEnabled && !state.partySceneLocked
@@ -313,6 +327,7 @@ export const createPlayerSlice: StateCreator<AppState, [], [], PlayerSlice> = (s
                 currentSong: playableSong,
                 currentSongIndex: validIndex,
                 queue: finalQueue,
+                shuffleOrder,
                 isPlaying: autoplay ? true : state.isPlaying,
             };
         });
@@ -323,27 +338,52 @@ export const createPlayerSlice: StateCreator<AppState, [], [], PlayerSlice> = (s
         set(state => ({ isPlaying: !state.isPlaying, playbackGeneration: generation }));
     },
 
-    nextSong: () => {
-        const { queue, currentSongIndex, playSong } = get();
+    nextSong: (automatic = false) => {
+        const { queue, currentSongIndex, shuffleOrder, repeatMode, playSong } = get();
         if (queue.length === 0) return;
 
-        if (currentSongIndex >= queue.length - 1) {
+        const nextIndex = nextQueueIndex({
+            length: queue.length,
+            currentIndex: currentSongIndex,
+            shuffleOrder,
+            repeatMode,
+            automatic,
+        });
+        if (nextIndex === null) {
             set({ isPlaying: false, playbackGeneration: ++latestPlaybackRequestId });
             return;
         }
 
-        const nextIndex = currentSongIndex + 1;
-        // We call playSong to handle the file handle resolution for the next track
-        playSong(queue[nextIndex], queue, undefined, nextIndex);
+        // playSong resolves file handles/stream URLs; repeat-one restarts the current track.
+        void playSong(queue[nextIndex], queue, undefined, nextIndex);
     },
 
     prevSong: () => {
-        const { queue, currentSongIndex, playSong } = get();
+        const { queue, currentSongIndex, shuffleOrder, playSong } = get();
         if (queue.length === 0) return;
 
-        const prevIndex = (currentSongIndex - 1 + queue.length) % queue.length;
-        playSong(queue[prevIndex], queue, undefined, prevIndex);
+        const prevIndex = previousQueueIndex({
+            length: queue.length,
+            currentIndex: currentSongIndex,
+            shuffleOrder,
+        });
+        if (prevIndex === null) return;
+        void playSong(queue[prevIndex], queue, undefined, prevIndex);
     },
+
+    toggleShuffle: () => set(state => {
+        const shuffleEnabled = !state.shuffleEnabled;
+        return {
+            shuffleEnabled,
+            shuffleOrder: shuffleEnabled
+                ? createShuffleOrder(state.queue.length, state.currentSongIndex)
+                : null,
+        };
+    }),
+
+    cycleRepeatMode: () => set(state => ({
+        repeatMode: state.repeatMode === 'off' ? 'all' : state.repeatMode === 'all' ? 'one' : 'off',
+    })),
 
     setVolume: (volume) => set({ volume }),
 
@@ -356,7 +396,12 @@ export const createPlayerSlice: StateCreator<AppState, [], [], PlayerSlice> = (s
             // Play first item using playSong to resolve handle
             get().playSong(itemsArr[0], newQueue);
         } else {
-            set({ queue: newQueue });
+            set(state => ({
+                queue: newQueue,
+                shuffleOrder: state.shuffleEnabled && state.shuffleOrder
+                    ? appendToShuffleOrder(state.shuffleOrder, queue.length, itemsArr.length)
+                    : state.shuffleOrder,
+            }));
         }
     },
 
@@ -365,31 +410,47 @@ export const createPlayerSlice: StateCreator<AppState, [], [], PlayerSlice> = (s
         const itemsArr = Array.isArray(items) ? items : [items];
         const newQueue = [...queue];
         newQueue.splice(currentSongIndex + 1, 0, ...itemsArr);
-        set({ queue: newQueue });
+        set(state => ({
+            queue: newQueue,
+            shuffleOrder: state.shuffleEnabled && state.shuffleOrder
+                ? insertIntoShuffleOrder(state.shuffleOrder, currentSongIndex, currentSongIndex + 1, itemsArr.length)
+                : state.shuffleOrder,
+        }));
     },
 
     removeFromQueue: (index) => {
         set({ playbackGeneration: ++latestPlaybackRequestId });
-        const { queue, currentSongIndex, isPlaying } = get();
+        const { queue, currentSongIndex, isPlaying, shuffleEnabled, shuffleOrder } = get();
+        if (index < 0 || index >= queue.length) return;
         const newQueue = [...queue];
         newQueue.splice(index, 1);
 
         if (newQueue.length === 0) {
-            set({ queue: [], currentSongIndex: -1, currentSong: null, isPlaying: false });
+            set({ queue: [], currentSongIndex: -1, currentSong: null, isPlaying: false, shuffleOrder: shuffleEnabled ? [] : null });
             return;
         }
 
+        const nextShuffleOrder = shuffleEnabled && shuffleOrder
+            ? removeFromShuffleOrder(shuffleOrder, index)
+            : shuffleOrder;
         let newIndex = currentSongIndex;
         if (index < currentSongIndex) {
             newIndex = Math.max(0, currentSongIndex - 1);
         } else if (index === currentSongIndex) {
-            newIndex = index < newQueue.length ? index : Math.max(0, newQueue.length - 1);
+            if (shuffleEnabled && shuffleOrder && shuffleOrder.length === queue.length && nextShuffleOrder?.length) {
+                const removedPosition = shuffleOrder.indexOf(index);
+                newIndex = nextShuffleOrder[removedPosition >= 0
+                    ? removedPosition % nextShuffleOrder.length
+                    : 0];
+            } else {
+                newIndex = index < newQueue.length ? index : Math.max(0, newQueue.length - 1);
+            }
             const next = newQueue[newIndex];
             const needsResolution = Boolean(next.spotifyId && (!next.url || next.isStreaming))
                 || Boolean(!managedObjectUrls.owns(next.url) && next.fileHandle);
             if (needsResolution || isPlaying) {
                 // playSong resolves streaming/blob URLs; keep a paused player paused.
-                set({ queue: newQueue, currentSongIndex: newIndex, currentSong: next });
+                set({ queue: newQueue, currentSongIndex: newIndex, currentSong: next, shuffleOrder: nextShuffleOrder });
                 void get().playSong(next, newQueue, next.playbackContext, newIndex, isPlaying)
                     .catch(error => console.error('Failed to resolve replacement queue track:', error));
                 return;
@@ -400,17 +461,18 @@ export const createPlayerSlice: StateCreator<AppState, [], [], PlayerSlice> = (s
             queue: newQueue,
             currentSongIndex: newIndex,
             currentSong: newQueue[newIndex],
+            shuffleOrder: nextShuffleOrder,
             isPlaying
         });
     },
 
     clearQueue: () => {
         set({ playbackGeneration: ++latestPlaybackRequestId });
-        const { currentSong } = get();
+        const { currentSong, shuffleEnabled } = get();
         if (currentSong) {
-            set({ queue: [currentSong], currentSongIndex: 0 });
+            set({ queue: [currentSong], currentSongIndex: 0, shuffleOrder: shuffleEnabled ? [0] : null });
         } else {
-            set({ queue: [], currentSongIndex: -1, isPlaying: false });
+            set({ queue: [], currentSongIndex: -1, shuffleOrder: null, isPlaying: false });
         }
     },
 
@@ -424,10 +486,14 @@ export const createPlayerSlice: StateCreator<AppState, [], [], PlayerSlice> = (s
         const stopped = requiresSpotify(state.currentSong);
         const currentSongIndex = stopped ? -1 : state.queue.slice(0, state.currentSongIndex)
             .filter(song => !requiresSpotify(song)).length;
+        const nextCurrentIndex = state.currentSong ? currentSongIndex : -1;
         set({
             playbackGeneration: ++latestPlaybackRequestId,
             queue,
-            currentSongIndex: state.currentSong ? currentSongIndex : -1,
+            currentSongIndex: nextCurrentIndex,
+            shuffleOrder: state.shuffleEnabled && queue.length > 0
+                ? createShuffleOrder(queue.length, nextCurrentIndex >= 0 ? nextCurrentIndex : 0)
+                : null,
             preloadedTrackId: null,
             ...(stopped ? {
                 currentSong: null, isPlaying: false, isBuffering: false,
@@ -452,7 +518,13 @@ export const createPlayerSlice: StateCreator<AppState, [], [], PlayerSlice> = (s
             newCurrentIndex++;
         }
 
-        set({ queue: newQueue, currentSongIndex: newCurrentIndex });
+        set(state => ({
+            queue: newQueue,
+            currentSongIndex: newCurrentIndex,
+            shuffleOrder: state.shuffleEnabled && state.shuffleOrder
+                ? reorderShuffleOrder(state.shuffleOrder, fromIndex, toIndex)
+                : state.shuffleOrder,
+        }));
     },
 
     playQueueItem: (index) => {
@@ -670,14 +742,19 @@ export const createPlayerSlice: StateCreator<AppState, [], [], PlayerSlice> = (s
     
     // Pre-buffer the next track in queue for smoother playback
     preloadNextTrack: async () => {
-        const { queue, currentSongIndex, preloadedTrackId, streamingQuality } = get();
-        
-        // Check if there's a next track
-        if (currentSongIndex >= queue.length - 1) {
+        const { queue, currentSongIndex, shuffleOrder, repeatMode, preloadedTrackId, streamingQuality } = get();
+        const nextIndex = nextQueueIndex({
+            length: queue.length,
+            currentIndex: currentSongIndex,
+            shuffleOrder,
+            repeatMode,
+            automatic: true,
+        });
+        if (nextIndex === null || nextIndex === currentSongIndex) {
             return; // No next track to preload
         }
         
-        const nextTrack = queue[currentSongIndex + 1];
+        const nextTrack = queue[nextIndex];
         if (nextTrack.spotifyId && nextTrack.source !== 'plex' &&
             (!get().streamingEnabled || get().spotifyAccountProduct !== 'premium')) return;
         
