@@ -53,6 +53,7 @@ export const Genres: React.FC = () => {
   const [genres, setGenres] = useState<GenreStat[]>([]);
   const [failedCovers, setFailedCovers] = useState<Record<string, boolean>>({});
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [cardCols, setCardCols] = useState(() => Number(localStorage.getItem('genres-card-cols') ?? 4));
   const listView = cardCols === MAX_CARD_COLUMNS;
   const handleCardColsChange = (v: number) => { setCardCols(v); localStorage.setItem('genres-card-cols', String(v)); };
@@ -64,8 +65,10 @@ export const Genres: React.FC = () => {
         // Backend parses each song's genre array and tracks genres individually
         const data = await api.getGenres();
         setGenres(data);
+        setLoadError(null);
       } catch (error) {
         console.error('Failed to fetch genres:', error);
+        setLoadError(error instanceof Error ? error.message : 'Failed to load genres');
       } finally {
         setIsLoading(false);
       }
@@ -204,6 +207,12 @@ export const Genres: React.FC = () => {
 
       {/* Genre Grid */}
       <div className="flex-1 overflow-y-auto px-6 md:px-8 pb-24 pt-2" style={{ '--card-cols': listView ? 1 : cardCols } as React.CSSProperties}>
+        {loadError && (
+          <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-error/40 bg-error/10 px-4 py-3 text-sm text-error">
+            <span>Failed to load genres: {loadError}</span>
+            <button type="button" className="font-semibold underline" onClick={() => { setIsLoading(true); setLoadError(null); window.dispatchEvent(new Event('library_updated')); }}>Retry</button>
+          </div>
+        )}
         {listView && <LibraryListHeader title="Genre" detail="Top artists" stats="Tracks" />}
         <div
           className={listView ? 'grid grid-cols-1 gap-0' : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-[repeat(var(--card-cols,4),minmax(0,1fr))] gap-4'}
@@ -280,7 +289,7 @@ export const Genres: React.FC = () => {
           })}
         </div>
 
-        {filteredGenres.length === 0 && (
+        {!isLoading && !loadError && filteredGenres.length === 0 && (
           <div className="text-center py-20">
             <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-surface-2 mb-4">
               <Search size={32} className="text-text-subtle" />

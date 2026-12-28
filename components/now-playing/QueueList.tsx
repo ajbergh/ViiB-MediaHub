@@ -90,7 +90,7 @@ const QueueListRow = React.memo<QueueListRowProps>(({
                 <button
                     type="button"
                     aria-label={`Play ${song.title}`}
-                    className="absolute inset-0 bg-surface-0/60 hidden group-hover:flex items-center justify-center cursor-pointer"
+                    className="absolute inset-0 bg-surface-0/60 hidden group-hover:flex group-focus-within:flex focus-visible:flex items-center justify-center cursor-pointer"
                     onClick={() => onPlay(index)}
                 >
                     <Play size={20} className="text-text-main fill-current" />
@@ -109,7 +109,7 @@ const QueueListRow = React.memo<QueueListRowProps>(({
                     onClick={(e) => onDownload(song, e)}
                     disabled={isDownloading}
                     variant="ghost"
-                    className="p-2 text-text-subtle/70 hover:text-brand opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-50"
+                    className="p-2 text-text-subtle/70 hover:text-brand opacity-0 group-hover:opacity-100 focus-visible:opacity-100 group-focus-within:opacity-100 transition-opacity disabled:opacity-50"
                     title="Download for offline"
                     aria-label="Download for offline"
                 >
@@ -129,7 +129,7 @@ const QueueListRow = React.memo<QueueListRowProps>(({
             <Button
                 onClick={(e) => { e.stopPropagation(); onRemove(index); }}
                 variant="ghost"
-                className="p-2 text-text-subtle/70 hover:text-error opacity-0 group-hover:opacity-100 transition-opacity"
+                className="p-2 text-text-subtle/70 hover:text-error opacity-0 group-hover:opacity-100 focus-visible:opacity-100 group-focus-within:opacity-100 transition-opacity"
                 aria-label="Remove from queue"
                 title="Remove from queue"
             >

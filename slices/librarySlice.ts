@@ -359,7 +359,7 @@ export const createLibrarySlice: StateCreator<AppState, [], [], LibrarySlice> = 
 
       } catch (e) {
           console.error("Failed to reset library", e);
-          alert("Failed to reset library completely. Please check console.");
+          throw e;
       }
   },
 

@@ -47,21 +47,35 @@ export const Playlists: React.FC = () => {
 
   const handleImport = async (file?: File) => {
     if (!file) return;
-    const content = await file.text();
-    const name = file.name.replace(/\.(m3u8?|txt)$/i, '') || 'Imported Playlist';
-    await api.importPlaylistM3U(name, content);
-    await refreshLibrary();
-    if (importInputRef.current) importInputRef.current.value = '';
+    try {
+      const content = await file.text();
+      const name = file.name.replace(/\.(m3u8?|txt)$/i, '') || 'Imported Playlist';
+      await api.importPlaylistM3U(name, content);
+      await refreshLibrary();
+      showToast({ type: 'success', message: `Imported playlist: ${name}` });
+    } catch (error) {
+      console.error('Failed to import playlist:', error);
+      showToast({ type: 'error', message: error instanceof Error ? error.message : 'Failed to import playlist' });
+    } finally {
+      if (importInputRef.current) importInputRef.current.value = '';
+    }
   };
 
   const handleExport = async (id: string, name: string) => {
-    const blob = await api.exportPlaylistM3U(id);
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `${name.replace(/[^a-z0-9_-]+/gi, '-')}.m3u8`;
-    anchor.click();
-    URL.revokeObjectURL(url);
+    try {
+      const blob = await api.exportPlaylistM3U(id);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `${name.replace(/[^a-z0-9_-]+/gi, '-')}.m3u8`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      document.body.removeChild(anchor);
+      setTimeout(() => URL.revokeObjectURL(url), 100);
+    } catch (error) {
+      console.error('Failed to export playlist:', error);
+      showToast({ type: 'error', message: error instanceof Error ? error.message : 'Failed to export playlist' });
+    }
   };
   const listView = cardCols === MAX_CARD_COLUMNS;
   const handleCardColsChange = (v: number) => { setCardCols(v); localStorage.setItem('playlists-card-cols', String(v)); };

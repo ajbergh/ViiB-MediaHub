@@ -20,7 +20,7 @@
  * @module LikedSongs
  */
 
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useStore, useAlbumCovers } from '../store';
 import { Play, Heart, MoreHorizontal, Shuffle, Clock } from 'lucide-react';
@@ -123,7 +123,10 @@ export const LikedSongs: React.FC = () => {
     const albumCovers = useAlbumCovers();
     const navigate = useNavigate();
     
-    const scrollParent = document.getElementById('main-content-scroll') as HTMLElement | undefined;
+    const [scrollParent, setScrollParent] = useState<HTMLElement | null>(null);
+    useEffect(() => {
+        setScrollParent(document.querySelector('main'));
+    }, []);
 
     // Get liked songs sorted by likedAt (newest first)
     const likedSongs = useMemo(() => {
@@ -197,7 +200,7 @@ export const LikedSongs: React.FC = () => {
         <div className="h-full animate-fade-in">
             <Virtuoso
                 useWindowScroll={false}
-                customScrollParent={scrollParent}
+                customScrollParent={scrollParent ?? undefined}
                 data={likedSongs}
                 context={context}
                 components={components}

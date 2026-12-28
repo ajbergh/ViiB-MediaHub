@@ -404,6 +404,8 @@ export const PodcastEpisodePage: React.FC = () => {
   const [deletingBookmarkId, setDeletingBookmarkId] = useState<string | null>(null);
 
   const [liveTimeSeconds, setLiveTimeSeconds] = useState<number | null>(null);
+  const episodeIdRef = useRef(id);
+  episodeIdRef.current = id;
 
   const isCurrentEpisode = Boolean(detail && currentSong?.podcastEpisodeId === detail.id);
 
@@ -442,6 +444,11 @@ export const PodcastEpisodePage: React.FC = () => {
     setBookmarkNote('');
     setBookmarkFormError('');
     setLiveTimeSeconds(null);
+    setStateWorking(false);
+    setActionError('');
+    setDownloadWorking(false);
+    setBookmarkSaving(false);
+    setDeletingBookmarkId(null);
   }, [id]);
 
   // Primary episode detail, feed metadata, and bookmarks fetch.
@@ -673,6 +680,7 @@ export const PodcastEpisodePage: React.FC = () => {
 
   const handleQueue = async (position: PodcastQueuePosition) => {
     if (!detail || !resolvedFeed || !detail.hasAudio) return;
+    const episodeId = detail.id;
     setActionError('');
     const store = useStore.getState();
     queuePodcastEpisode(detail, resolvedFeed, position, store);
@@ -687,18 +695,20 @@ export const PodcastEpisodePage: React.FC = () => {
         duration: 3000,
       });
     } catch (err) {
-      setActionError(readableError(err));
+      if (episodeIdRef.current === episodeId) setActionError(readableError(err));
     }
   };
 
   const handleToggleStar = async () => {
     if (!detail || stateWorking) return;
+    const episodeId = detail.id;
     setStateWorking(true);
     setActionError('');
     try {
-      const { state } = await podcastsAPI.patchEpisodeState(detail.id, {
+      const { state } = await podcastsAPI.patchEpisodeState(episodeId, {
         starred: !detail.starred,
       });
+      if (episodeIdRef.current !== episodeId) return;
       setDetail(prev =>
         prev
           ? {
@@ -713,20 +723,22 @@ export const PodcastEpisodePage: React.FC = () => {
           : prev
       );
     } catch (err) {
-      setActionError(readableError(err));
+      if (episodeIdRef.current === episodeId) setActionError(readableError(err));
     } finally {
-      setStateWorking(false);
+      if (episodeIdRef.current === episodeId) setStateWorking(false);
     }
   };
 
   const handleToggleArchive = async () => {
     if (!detail || stateWorking) return;
+    const episodeId = detail.id;
     setStateWorking(true);
     setActionError('');
     try {
-      const { state } = await podcastsAPI.patchEpisodeState(detail.id, {
+      const { state } = await podcastsAPI.patchEpisodeState(episodeId, {
         archived: !detail.archived,
       });
+      if (episodeIdRef.current !== episodeId) return;
       setDetail(prev =>
         prev
           ? {
@@ -741,21 +753,23 @@ export const PodcastEpisodePage: React.FC = () => {
           : prev
       );
     } catch (err) {
-      setActionError(readableError(err));
+      if (episodeIdRef.current === episodeId) setActionError(readableError(err));
     } finally {
-      setStateWorking(false);
+      if (episodeIdRef.current === episodeId) setStateWorking(false);
     }
   };
 
   const handleTogglePlayed = async () => {
     if (!detail || stateWorking) return;
+    const episodeId = detail.id;
     setStateWorking(true);
     setActionError('');
     try {
-      const { state } = await podcastsAPI.patchEpisodeState(detail.id, {
+      const { state } = await podcastsAPI.patchEpisodeState(episodeId, {
         isPlayed: !detail.isPlayed,
         expectedRevision: detail.progressRevision ?? 0,
       });
+      if (episodeIdRef.current !== episodeId) return;
       setDetail(prev =>
         prev
           ? {
@@ -770,9 +784,9 @@ export const PodcastEpisodePage: React.FC = () => {
           : prev
       );
     } catch (err) {
-      setActionError(readableError(err));
+      if (episodeIdRef.current === episodeId) setActionError(readableError(err));
     } finally {
-      setStateWorking(false);
+      if (episodeIdRef.current === episodeId) setStateWorking(false);
     }
   };
 
@@ -787,23 +801,27 @@ export const PodcastEpisodePage: React.FC = () => {
       return;
     }
 
+    const episodeId = detail.id;
     setDownloadWorking(true);
     setActionError('');
     try {
       if (isCompleted) {
-        await podcastsAPI.removeDownload(detail.id);
+        await podcastsAPI.removeDownload(episodeId);
+        if (episodeIdRef.current !== episodeId) return;
         setDetail(prev => (prev ? { ...prev, downloadStatus: '' } : prev));
       } else if (isActive) {
-        const { download } = await podcastsAPI.cancelDownload(detail.id);
+        const { download } = await podcastsAPI.cancelDownload(episodeId);
+        if (episodeIdRef.current !== episodeId) return;
         setDetail(prev => (prev ? { ...prev, downloadStatus: download.status } : prev));
       } else {
-        const { download } = await podcastsAPI.queueDownload(detail.id);
+        const { download } = await podcastsAPI.queueDownload(episodeId);
+        if (episodeIdRef.current !== episodeId) return;
         setDetail(prev => (prev ? { ...prev, downloadStatus: download.status } : prev));
       }
     } catch (err) {
-      setActionError(readableError(err));
+      if (episodeIdRef.current === episodeId) setActionError(readableError(err));
     } finally {
-      setDownloadWorking(false);
+      if (episodeIdRef.current === episodeId) setDownloadWorking(false);
     }
   };
 
@@ -821,10 +839,12 @@ export const PodcastEpisodePage: React.FC = () => {
       return;
     }
 
+    const episodeId = detail.id;
     setBookmarkSaving(true);
     setBookmarkFormError('');
     try {
-      const { bookmark } = await podcastsAPI.createBookmark(detail.id, positionMs, trimmedNote);
+      const { bookmark } = await podcastsAPI.createBookmark(episodeId, positionMs, trimmedNote);
+      if (episodeIdRef.current !== episodeId) return;
       setBookmarks(prev =>
         [...prev, bookmark].sort((a, b) => a.positionMs - b.positionMs || a.createdAt - b.createdAt)
       );
@@ -839,26 +859,28 @@ export const PodcastEpisodePage: React.FC = () => {
         duration: 2500,
       });
     } catch (err) {
-      setBookmarkFormError(readableError(err));
+      if (episodeIdRef.current === episodeId) setBookmarkFormError(readableError(err));
     } finally {
-      setBookmarkSaving(false);
+      if (episodeIdRef.current === episodeId) setBookmarkSaving(false);
     }
   };
 
   const handleDeleteBookmark = async (bookmark: PodcastBookmark) => {
     if (!detail || deletingBookmarkId) return;
+    const episodeId = detail.id;
     setDeletingBookmarkId(bookmark.id);
     setBookmarksError('');
     try {
-      await podcastsAPI.deleteBookmark(detail.id, bookmark.id);
+      await podcastsAPI.deleteBookmark(episodeId, bookmark.id);
+      if (episodeIdRef.current !== episodeId) return;
       setBookmarks(prev => prev.filter(item => item.id !== bookmark.id));
       setDetail(prev =>
         prev ? { ...prev, bookmarkCount: Math.max(0, (prev.bookmarkCount ?? 1) - 1) } : prev
       );
     } catch (err) {
-      setBookmarksError(readableError(err));
+      if (episodeIdRef.current === episodeId) setBookmarksError(readableError(err));
     } finally {
-      setDeletingBookmarkId(null);
+      if (episodeIdRef.current === episodeId) setDeletingBookmarkId(null);
     }
   };
 

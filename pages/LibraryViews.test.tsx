@@ -77,7 +77,7 @@ it.each([
         await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Export Mix as M3U"]')!.click());
         expect(mocks.export).toHaveBeenCalledWith('pl');
         expect(download).toHaveBeenCalledOnce();
-        expect(revokeURL).toHaveBeenCalledWith('blob:playlist');
+        await vi.waitFor(() => expect(revokeURL).toHaveBeenCalledWith('blob:playlist'));
         expect(mocks.navigate).not.toHaveBeenCalled();
       } finally { download.mockRestore(); }
     }

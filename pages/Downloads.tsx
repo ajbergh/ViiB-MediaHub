@@ -189,6 +189,7 @@ export const Downloads: React.FC = () => {
       setDownloads(prev => prev.filter(d => d.id !== id));
     } catch (error) {
       console.error('Failed to delete download:', error);
+      showToast({ type: 'error', message: 'Failed to delete download' });
     }
   };
 
@@ -201,6 +202,7 @@ export const Downloads: React.FC = () => {
       ));
     } catch (error) {
       console.error('Failed to retry download:', error);
+      showToast({ type: 'error', message: 'Failed to retry download' });
     }
   };
 
@@ -213,6 +215,7 @@ export const Downloads: React.FC = () => {
       ));
     } catch (error) {
       console.error('Failed to force restart download:', error);
+      showToast({ type: 'error', message: 'Failed to restart download' });
     }
   };
 
@@ -229,8 +232,10 @@ export const Downloads: React.FC = () => {
       setDownloads(prev => prev.filter(d => d.status !== 'completed'));
     } catch (error) {
       console.error('Failed to clear completed downloads:', error);
+      showToast({ type: 'error', message: 'Failed to clear completed downloads' });
+    } finally {
+      setConfirmDialog({ type: null });
     }
-    setConfirmDialog({ type: null });
   };
 
   const handleRetryAllFailed = async () => {

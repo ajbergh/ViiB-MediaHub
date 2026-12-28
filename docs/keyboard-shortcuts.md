@@ -11,8 +11,6 @@ ViiB MediaHub supports keyboard shortcuts for hands-free control of playback, pa
 | Key | Action |
 |---|---|
 | `Space` | Play / Pause |
-| `→` (Arrow Right) | Seek forward 5 seconds |
-| `←` (Arrow Left) | Seek backward 5 seconds |
 | `Shift + →` | Next track |
 | `Shift + ←` | Previous track |
 | `↑` (Arrow Up) | Volume up 5% |

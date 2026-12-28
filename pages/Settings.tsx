@@ -43,6 +43,7 @@ import { parseSong } from '../metadata';
 import { api } from '../services/api';
 import { podcastsAPI, type PodcastDirectoryStatus, type PodcastGlobalPlaybackSettings } from '../services/podcasts';
 import { useStemLibraryScan } from '../hooks/useStemLibraryScan';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 import { Button } from '../components/ui/Button';
 import { ToggleSwitch } from '../components/ui/ToggleSwitch';
 import { Page } from '../components/ui/Page';
@@ -102,6 +103,9 @@ export const Settings: React.FC = () => {
 
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
+  const resetDialogRef = useFocusTrap<HTMLDivElement>(showResetConfirm, () => {
+      if (!isResetting) setShowResetConfirm(false);
+  });
   const [supportBundleStatus, setSupportBundleStatus] = useState<'idle' | 'working' | 'success' | 'error'>('idle');
   const [supportBundleMessage, setSupportBundleMessage] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -662,10 +666,10 @@ export const Settings: React.FC = () => {
       setIsResetting(true);
       try {
           await resetLibrary();
+          // resetLibrary reloads the page on success; keep controls locked until then.
       } catch (e) {
           console.error("Reset failed", e);
           setIsResetting(false);
-          setShowResetConfirm(false);
           alert("An error occurred while resetting the library.");
       }
   };
@@ -3222,11 +3226,11 @@ export const Settings: React.FC = () => {
 
       {/* Custom Confirmation Modal */}
       {showResetConfirm && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-              <div className="bg-surface-2 border border-surface-border rounded-xl p-6 max-w-md w-full shadow-2xl scale-100">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm animate-in fade-in duration-200" onClick={() => { if (!isResetting) setShowResetConfirm(false); }}>
+              <div ref={resetDialogRef} role="dialog" aria-modal="true" aria-labelledby="reset-library-dialog-title" tabIndex={-1} onClick={(e) => e.stopPropagation()} className="bg-surface-2 border border-surface-border rounded-xl p-6 max-w-md w-full shadow-2xl scale-100">
                   <div className="flex items-center gap-4 text-error mb-4">
                       <AlertTriangle size={32} />
-                      <h2 className="text-xl font-bold text-white">Reset Library?</h2>
+                      <h2 id="reset-library-dialog-title" className="text-xl font-bold text-white">Reset Library?</h2>
                   </div>
                   <p className="text-text-secondary mb-6 leading-relaxed">
                       Are you sure you want to delete your entire music library? This will remove all songs, playlists, and cached metadata from the database. <br/><br/>

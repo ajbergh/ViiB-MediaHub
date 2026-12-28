@@ -361,7 +361,7 @@ export const NowPlaying: React.FC<Props> = ({ currentTime, duration, onSeek }) =
                     </span>
                     <span 
                         className="text-sm font-semibold truncate max-w-full sm:max-w-[200px]"
-                        onContextMenu={(e) => openContextMenu(e, ContextMenuType.ALBUM, { name: currentSong.album, artist: currentSong.artist })}
+                        onContextMenu={(e) => openContextMenu(e, ContextMenuType.ALBUM, { name: currentSong.album, artist: currentSong.albumArtist || currentSong.artist })}
                     >
                         {currentSong.album}
                     </span>

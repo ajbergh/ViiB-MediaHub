@@ -19,7 +19,9 @@ import { Album } from '../../types';
 export const AlbumMenu: React.FC<{ album: Album; onClose: () => void }> = ({ album, onClose }) => {
     const { songs, playSong, playNext, addToQueue } = useStore();
     const navigate = useNavigate();
-    const albumSongs = songs.filter(s => s.album === album.name);
+    const albumSongs = songs.filter(s => s.album === album.name && (
+        (s.albumArtist || s.artist) === album.artist || s.artist === album.artist
+    ));
 
     const handleAction = (action: () => void) => {
         action();
