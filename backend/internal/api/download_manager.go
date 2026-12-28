@@ -487,6 +487,9 @@ func (dm *DownloadManager) IsAuthRequired() bool {
 // ClearAuthRequired clears the auth required flag.
 // Called after successful re-authentication from the frontend.
 func (dm *DownloadManager) ClearAuthRequired() {
+	// A fresh authentication resets the shared-session serial fallback so
+	// configured download concurrency is restored.
+	dm.serialDownloads.Store(false)
 	dm.setAuthRequired(false, "")
 	// The next EnsureSession call observes the new token and safely rotates the
 	// session after existing leases (downloads/playback) are released.
@@ -788,6 +791,14 @@ func (dm *DownloadManager) UnsubscribeProgress(ch chan DownloadProgress) {
 	dm.progressSubsMu.Unlock()
 }
 
+func (dm *DownloadManager) sendProgressNonBlocking(progress DownloadProgress) {
+	select {
+	case dm.progressChan <- progress:
+	case <-dm.ctx.Done():
+	default:
+	}
+}
+
 func (dm *DownloadManager) broadcastProgress() {
 	for {
 		select {
@@ -1074,6 +1085,21 @@ func (dm *DownloadManager) downloadWorker(workerID int) {
 	}
 }
 
+// resetForceRestartIfNotCompleted requeues a force-restarted row unless the
+// worker managed to finish it before cleanup ran.
+func (dm *DownloadManager) resetForceRestartIfNotCompleted(id, kind string) error {
+	current, err := dm.db.GetDownload(id)
+	if err == nil && current.Status == "completed" {
+		dmLog("Skipping force-restart reset for already completed %s %s", kind, id)
+		return fmt.Errorf("download already completed")
+	}
+	if err := dm.db.ResetDownloadForForceRestart(id); err != nil {
+		dmLog("Failed to requeue force-restarted %s %s: %v", kind, id, err)
+		return err
+	}
+	return nil
+}
+
 // processDownload handles a single download in a worker goroutine.
 // This method:
 //  1. Ensures the Spotify session is authenticated with a current provider bearer token
@@ -1117,16 +1143,28 @@ func (dm *DownloadManager) processDownload(workerID int, job downloadJob) {
 			delete(dm.stallRestarts, download.ID)
 		}
 		dm.mu.Unlock()
-		newCount := atomic.AddInt32(&dm.activeCount, -1)
+		var newCount int32
+		for {
+			current := atomic.LoadInt32(&dm.activeCount)
+			if current <= 0 {
+				if atomic.CompareAndSwapInt32(&dm.activeCount, current, 0) {
+					newCount = 0
+					break
+				}
+				continue
+			}
+			if atomic.CompareAndSwapInt32(&dm.activeCount, current, current-1) {
+				newCount = current - 1
+				break
+			}
+		}
 		dmLogDebug("Worker %d: finished processing %s, activeCount now %d", workerID, download.ID, newCount)
 		if errors.Is(context.Cause(job.ctx), errSpotifyAccountChanged) {
 			_, _ = dm.db.RequeueDownloading(download.ID)
 		}
 		if restart {
-			if err := dm.db.ResetDownloadForForceRestart(download.ID); err != nil {
-				dmLog("Failed to requeue force-restarted download %s: %v", download.ID, err)
-			} else {
-				dm.progressChan <- DownloadProgress{DownloadID: download.ID, Status: "queued", Progress: 0}
+			if err := dm.resetForceRestartIfNotCompleted(download.ID, "download"); err == nil {
+				dm.sendProgressNonBlocking(DownloadProgress{DownloadID: download.ID, Status: "queued", Progress: 0})
 			}
 		}
 	}()
@@ -1292,6 +1330,11 @@ retryLoop:
 		}
 	}
 
+	if lastErr == nil {
+		// A successful transfer proves the session is healthy again; restore
+		// configured parallel download concurrency after a serial fallback.
+		dm.serialDownloads.Store(false)
+	}
 	if lastErr != nil {
 		if ctx.Err() != nil {
 			return
@@ -1652,12 +1695,16 @@ func (dm *DownloadManager) runOggConversion(ctx context.Context, download *db.Sp
 		dm.mu.Unlock()
 		if errors.Is(context.Cause(ctx), errSpotifyAccountChanged) {
 			_, _ = dm.db.RequeueConverting(download.ID)
+		} else if !restart && ctx.Err() != nil {
+			// Do not leave the row stuck in "converting" when conversion is
+			// interrupted by shutdown or slot cancellation.
+			if changed, _ := dm.db.MarkDownloadFailed(download.ID, "Conversion interrupted"); changed {
+				dm.sendProgressNonBlocking(DownloadProgress{DownloadID: download.ID, Status: "failed", Progress: 100, Error: "Conversion interrupted"})
+			}
 		}
 		if restart {
-			if err := dm.db.ResetDownloadForForceRestart(download.ID); err != nil {
-				dmLog("Failed to requeue force-restarted conversion %s: %v", download.ID, err)
-			} else {
-				dm.progressChan <- DownloadProgress{DownloadID: download.ID, Status: "queued", Progress: 0}
+			if err := dm.resetForceRestartIfNotCompleted(download.ID, "conversion"); err == nil {
+				dm.sendProgressNonBlocking(DownloadProgress{DownloadID: download.ID, Status: "queued", Progress: 0})
 			}
 		}
 	}()

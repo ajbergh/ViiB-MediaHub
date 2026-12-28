@@ -143,7 +143,7 @@ type BackgroundScanner struct {
 	// Stats
 	processedCount int64
 	errorCount     int64
-	lastProcessed  time.Time
+	lastProcessed  atomic.Int64
 
 	// Event throttling to prevent excessive SSE traffic
 	lastEventTime   time.Time
@@ -315,7 +315,7 @@ func (bs *BackgroundScanner) worker(id int) {
 			}
 		} else {
 			atomic.AddInt64(&bs.processedCount, 1)
-			bs.lastProcessed = time.Now()
+			bs.lastProcessed.Store(time.Now().UnixNano())
 
 			// Flush pending events when queue is empty to ensure final progress is reported
 			if queueEmpty {

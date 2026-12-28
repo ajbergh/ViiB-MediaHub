@@ -460,7 +460,7 @@ func (a *API) deferStemLibraryScan(jobID string) {
 }
 
 func (a *API) stemLibraryScanContext(jobID string) (context.Context, func()) {
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(a.jobSchedulerBaseContext())
 	stop := make(chan struct{})
 	done := make(chan struct{})
 	go func() {

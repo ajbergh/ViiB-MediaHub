@@ -452,7 +452,7 @@ func (a *API) handleGetSimilarTracks(w http.ResponseWriter, r *http.Request) {
 	limit := 20
 	if limitStr != "" {
 		if l, err := strconv.Atoi(limitStr); err == nil && l > 0 {
-			limit = l
+			limit = min(l, 100)
 		}
 	}
 

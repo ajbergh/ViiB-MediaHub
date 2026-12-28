@@ -35,6 +35,26 @@ type semanticRebuildRequest struct {
 	Scope string `json:"scope"`
 }
 
+// startSemanticWorker runs background semantic work tied to API shutdown.
+func (a *API) startSemanticWorker(service *semantic.Service, work func(context.Context, *semantic.Service)) bool {
+	a.semanticMu.Lock()
+	if a.semanticClosed {
+		a.semanticMu.Unlock()
+		return false
+	}
+	ctx := a.semanticContext
+	if ctx == nil {
+		ctx, a.semanticCancel = context.WithCancel(context.Background())
+	}
+	a.semanticWorkers.Add(1)
+	a.semanticMu.Unlock()
+	go func() {
+		defer a.semanticWorkers.Done()
+		work(ctx, service)
+	}()
+	return true
+}
+
 // initSemanticService owns initialization/download lifetime as well as retries.
 func (a *API) initSemanticService() {
 	a.semanticMu.Lock()
@@ -207,17 +227,23 @@ func (a *API) rebuildSemanticIndex(w http.ResponseWriter, r *http.Request) {
 	scope := strings.ToLower(strings.TrimSpace(request.Scope))
 	switch scope {
 	case "reindex":
-		go func() {
-			if err := service.Reindex(context.Background()); err != nil {
+		if !a.startSemanticWorker(service, func(ctx context.Context, service *semantic.Service) {
+			if err := service.Reindex(ctx); err != nil {
 				logger.API("semantic reindex failed: %v", err)
 			}
-		}()
+		}) {
+			respondError(w, http.StatusServiceUnavailable, "Application is shutting down")
+			return
+		}
 	case "reload":
-		go func() {
-			if err := service.LoadReadyIndexes(context.Background()); err != nil {
+		if !a.startSemanticWorker(service, func(ctx context.Context, service *semantic.Service) {
+			if err := service.LoadReadyIndexes(ctx); err != nil {
 				logger.API("semantic index reload failed: %v", err)
 			}
-		}()
+		}) {
+			respondError(w, http.StatusServiceUnavailable, "Application is shutting down")
+			return
+		}
 	default:
 		respondError(w, http.StatusBadRequest, "semantic rebuild scope must be reindex or reload")
 		return
@@ -232,11 +258,14 @@ func (a *API) retrySemanticErrors(w http.ResponseWriter, _ *http.Request) {
 		respondJSON(w, map[string]string{"status": "accepted"})
 		return
 	}
-	go func() {
-		if _, err := service.RetryErrors(context.Background()); err != nil {
+	if !a.startSemanticWorker(service, func(ctx context.Context, service *semantic.Service) {
+		if _, err := service.RetryErrors(ctx); err != nil {
 			logger.API("semantic error retry failed: %v", err)
 		}
-	}()
+	}) {
+		respondError(w, http.StatusServiceUnavailable, "Application is shutting down")
+		return
+	}
 	respondJSON(w, map[string]string{"status": "accepted"})
 }
 
