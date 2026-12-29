@@ -89,7 +89,7 @@ describe('library scan polling', () => {
     expect(oldRead).not.toHaveBeenCalled();
     expect(catchup.mock.calls.map(([revision]) => revision)).toEqual([1, 2]);
   });
-  it('keeps scanning visible until the final catalog response arrives', async () => {
+  it('clears scanning immediately while the final catalog response refreshes in the background', async () => {
     vi.useFakeTimers();
     vi.spyOn(backendService, 'getScanStatus')
       .mockResolvedValueOnce({ scanning: true, progress: 'Scanning' })
@@ -102,7 +102,7 @@ describe('library scan polling', () => {
     await state.pollScanStatus();
     await vi.advanceTimersByTimeAsync(1000);
     expect(state.songs).toHaveLength(0);
-    expect(state.isScanning).toBe(true);
+    expect(state.isScanning).toBe(false);
     finish({ revision: 2, songs: songs(1), changes: [{ revision: 2, songId: "song-0", operation: "upsert", changedAt: 1 }] });
     await vi.advanceTimersByTimeAsync(0);
     expect(state.songs).toHaveLength(1);

@@ -11,7 +11,7 @@
 import React, { useMemo, useState, useEffect, forwardRef } from 'react';
 import { useStore, useAlbums } from '../store';
 import { Heart, ChevronDown, ArrowUpDown } from 'lucide-react';
-import { coverBackground } from '../utils';
+import { coverBackground, pluralize } from '../utils';
 import { ContextMenuType } from '../types';
 import { VirtuosoGrid } from 'react-virtuoso';
 import { useNavigate } from 'react-router';
@@ -107,7 +107,7 @@ export const LikedAlbums: React.FC = () => {
                     <div className="flex-1 min-w-0">
                         <p className="text-xs uppercase tracking-widest text-text-secondary mb-1.5 font-bold">Collection</p>
                         <h1 className="text-display font-extrabold tracking-tight text-text-main mb-3">Liked Albums</h1>
-                        <p className="text-text-secondary text-sm">No liked albums yet</p>
+                        <p className="text-text-secondary text-sm">Save albums you want to revisit.</p>
                     </div>
                 </div>
                 <div className="flex items-center justify-center py-12">
@@ -139,7 +139,7 @@ export const LikedAlbums: React.FC = () => {
                     <p className="text-xs uppercase tracking-widest text-text-secondary mb-1.5 font-bold">Collection</p>
                     <h1 className="text-display font-extrabold tracking-tight text-text-main mb-3">Liked Albums</h1>
                     <p className="text-text-secondary text-sm font-medium">
-                        {sortedLikedAlbums.length} album{sortedLikedAlbums.length !== 1 ? 's' : ''}
+                        {pluralize(sortedLikedAlbums.length, 'album')}
                     </p>
                 </div>
             </div>
@@ -202,15 +202,6 @@ export const LikedAlbums: React.FC = () => {
                             className="bg-transparent p-3 rounded-lg hover:bg-surface-hover transition-colors group cursor-pointer h-full flex flex-col relative"
                             onClick={() => navigate(`/album/${encodeURIComponent(album.name)}/${encodeURIComponent(album.artist)}`)}
                             onContextMenu={(e) => openContextMenu(e, ContextMenuType.ALBUM, album)}
-                            role="button"
-                            tabIndex={0}
-                            aria-label={`Open album ${album.name}`}
-                            onKeyDown={(e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
-                                    e.preventDefault();
-                                    navigate(`/album/${encodeURIComponent(album.name)}/${encodeURIComponent(album.artist)}`);
-                                }
-                            }}
                         >
                             <div className="absolute top-5 right-5 z-10 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity">
                                 <AlbumLikeButton albumKey={metadataKey} size={20} />
@@ -224,7 +215,15 @@ export const LikedAlbums: React.FC = () => {
                                     <svg className="w-5 h-5 text-surface-0 fill-current ml-0.5" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
                                 </div>
                             </div>
-                            <h4 className="font-semibold text-sm truncate text-text-main mb-1">{album.name}</h4>
+                            <h4 className="mb-1 w-full">
+                                <button
+                                    type="button"
+                                    onClick={(e) => { e.stopPropagation(); navigate(`/album/${encodeURIComponent(album.name)}/${encodeURIComponent(album.artist)}`); }}
+                                    className="w-full truncate rounded text-left text-sm font-semibold text-text-main focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                                >
+                                    {album.name}
+                                </button>
+                            </h4>
                             <div className="flex justify-between items-center mt-auto">
                                 <p className="text-xs text-text-secondary truncate max-w-[75%]">{album.artist}</p>
                                 {metadata?.releaseDate && (

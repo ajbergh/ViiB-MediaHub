@@ -372,6 +372,7 @@ const DJModeV2Inner: React.FC = () => {
   }, [getDraggedSong, loadTrack]);
 
   const deckProps = {
+    onOpenLibrary: () => libraryRef.current?.open(),
     onTempoChange: handleTempoChange,
     onEQChange: handleEQChange,
     onVolumeChange: handleVolumeChange,
@@ -485,8 +486,8 @@ const DJModeV2Inner: React.FC = () => {
 // The application shell also renders on playback ticks. Preserve the DJ tree's
 // narrow subscriptions across that parent boundary.
 export const DJModeV2: React.FC = React.memo(() => {
-  const supportsScaledGate = useMediaQuery(BREAKPOINTS.lg);
-  if (!supportsScaledGate) return <DJUnsupportedWidth minWidth={1024} variant="v2" />;
+  const supportsScaledGate = useMediaQuery(BREAKPOINTS.dj);
+  if (!supportsScaledGate) return <DJUnsupportedWidth minWidth={1440} variant="v2" />;
   return (
     <DJFullscreenGate>
       <DJModeV2Inner />

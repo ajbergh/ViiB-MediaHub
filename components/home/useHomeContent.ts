@@ -135,8 +135,9 @@ function selectTopK<T>(
 
 export const useHomeContent = (): HomeContent => {
   const navigate = useNavigate();
-  const songs = useStore(state => state.songs);
-  const smartMixes = useStore(state => state.smartMixes);
+  const songs = useStore(state => state.songs.length > 0 ? state.songs : (state.libraryPreviewSongs ?? state.songs));
+  const rawSmartMixes = useStore(state => state.smartMixes);
+  const smartMixes = useMemo(() => rawSmartMixes.filter(mix => mix.songIds.length > 0), [rawSmartMixes]);
   const playSong = useStore(state => state.playSong);
   const openContextMenu = useStore(state => state.openContextMenu);
   const showSmartMixes = useStore(state => state.showSmartMixes);

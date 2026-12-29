@@ -300,6 +300,23 @@ export const SleepTimer: React.FC<SleepTimerProps & {
     const [songCount, setSongCount] = useState(3);
     const [activeTab, setActiveTab] = useState<'time' | 'songs'>('time');
     const dialogRef = useFocusTrap<HTMLDivElement>(isOpen, onClose);
+    const tabRefs = useRef<Record<'time' | 'songs', HTMLButtonElement | null>>({ time: null, songs: null });
+
+    const selectTab = (tab: 'time' | 'songs') => setActiveTab(tab);
+    const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, current: 'time' | 'songs') => {
+        const order: Array<'time' | 'songs'> = ['time', 'songs'];
+        const index = order.indexOf(current);
+        let nextIndex: number | null = null;
+        if (event.key === 'ArrowRight') nextIndex = (index + 1) % order.length;
+        else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + order.length) % order.length;
+        else if (event.key === 'Home') nextIndex = 0;
+        else if (event.key === 'End') nextIndex = order.length - 1;
+        if (nextIndex === null) return;
+        event.preventDefault();
+        const nextTab = order[nextIndex];
+        selectTab(nextTab);
+        tabRefs.current[nextTab]?.focus();
+    };
 
     if (!isOpen) return null;
 
@@ -377,9 +394,17 @@ export const SleepTimer: React.FC<SleepTimerProps & {
                     )}
 
                     {/* Tab Selector */}
-                    <div className="flex gap-2 mb-5 p-1 bg-surface-3 rounded-lg">
+                    <div role="tablist" aria-label="Sleep timer mode" className="flex gap-2 mb-3 p-1 bg-surface-3 rounded-lg">
                         <button
-                            onClick={() => setActiveTab('time')}
+                            ref={el => { tabRefs.current.time = el; }}
+                            id="sleep-timer-tab-time"
+                            type="button"
+                            role="tab"
+                            aria-selected={activeTab === 'time'}
+                            aria-controls="sleep-timer-panel"
+                            tabIndex={activeTab === 'time' ? 0 : -1}
+                            onClick={() => selectTab('time')}
+                            onKeyDown={event => handleTabKeyDown(event, 'time')}
                             className={`flex-1 flex items-center justify-center gap-2 py-2 px-4 rounded-md text-sm font-medium transition-colors ${
                                 activeTab === 'time' 
                                     ? 'bg-surface-1 text-white shadow' 
@@ -390,7 +415,15 @@ export const SleepTimer: React.FC<SleepTimerProps & {
                             By Time
                         </button>
                         <button
-                            onClick={() => setActiveTab('songs')}
+                            ref={el => { tabRefs.current.songs = el; }}
+                            id="sleep-timer-tab-songs"
+                            type="button"
+                            role="tab"
+                            aria-selected={activeTab === 'songs'}
+                            aria-controls="sleep-timer-panel"
+                            tabIndex={activeTab === 'songs' ? 0 : -1}
+                            onClick={() => selectTab('songs')}
+                            onKeyDown={event => handleTabKeyDown(event, 'songs')}
                             className={`flex-1 flex items-center justify-center gap-2 py-2 px-4 rounded-md text-sm font-medium transition-colors ${
                                 activeTab === 'songs' 
                                     ? 'bg-surface-1 text-white shadow' 
@@ -401,7 +434,22 @@ export const SleepTimer: React.FC<SleepTimerProps & {
                             {isPodcast ? 'By Episodes' : 'By Songs'}
                         </button>
                     </div>
+                    <button
+                        type="button"
+                        onClick={() => { setTimerEndOfSong(); onClose(); }}
+                        className="mb-5 w-full py-3 px-4 bg-surface-3 hover:bg-surface-hover text-white rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2"
+                    >
+                        <Music size={16} />
+                        {isPodcast ? 'Stop at end of this episode' : 'Stop at end of this song'}
+                    </button>
 
+                    <div
+                        role="tabpanel"
+                        id="sleep-timer-panel"
+                        aria-labelledby={`sleep-timer-tab-${activeTab}`}
+                        tabIndex={0}
+                        className="focus-visible:outline-none"
+                    >
                     {/* Time-based Options */}
                     {activeTab === 'time' && (
                         <div className="space-y-4">
@@ -423,20 +471,30 @@ export const SleepTimer: React.FC<SleepTimerProps & {
                                 <span className="text-sm text-text-secondary flex-shrink-0">Custom:</span>
                                 <div className="flex items-center gap-2 flex-1">
                                     <button
-                                        onClick={() => setCustomMinutes(Math.max(5, customMinutes - 5))}
+                                        type="button"
+                                        aria-label="Decrease custom minutes by 5"
+                                        onClick={() => setCustomMinutes(value => Math.max(1, value - 5))}
                                         className="p-2 bg-surface-2 hover:bg-surface-hover rounded-lg transition-colors"
                                     >
                                         <Minus size={16} />
                                     </button>
                                     <input
                                         type="number"
+                                        min={1}
+                                        max={480}
+                                        aria-label="Custom timer minutes"
                                         value={customMinutes}
-                                        onChange={(e) => setCustomMinutes(Math.max(1, parseInt(e.target.value) || 1))}
+                                        onChange={(e) => {
+                                            const parsed = parseInt(e.target.value, 10);
+                                            setCustomMinutes(Number.isFinite(parsed) ? Math.min(480, Math.max(1, parsed)) : 1);
+                                        }}
                                         className="w-16 text-center bg-surface-2 rounded-lg py-2 text-white font-medium outline-none focus:ring-2 focus:ring-brand"
                                     />
                                     <span className="text-sm text-text-secondary">min</span>
                                     <button
-                                        onClick={() => setCustomMinutes(customMinutes + 5)}
+                                        type="button"
+                                        aria-label="Increase custom minutes by 5"
+                                        onClick={() => setCustomMinutes(value => Math.min(480, value + 5))}
                                         className="p-2 bg-surface-2 hover:bg-surface-hover rounded-lg transition-colors"
                                     >
                                         <Plus size={16} />
@@ -455,36 +513,37 @@ export const SleepTimer: React.FC<SleepTimerProps & {
                     {/* Song-based Options */}
                     {activeTab === 'songs' && (
                         <div className="space-y-4">
-                            {/* End of Current Song */}
-                            <button
-                                onClick={() => { setTimerEndOfSong(); onClose(); }}
-                                className="w-full py-3 px-4 bg-surface-3 hover:bg-surface-hover text-white rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2"
-                            >
-                                <Music size={16} />
-                                {isPodcast ? 'End of This Episode' : 'End of This Song'}
-                            </button>
-
                             {/* Song Count */}
                             <div className="flex items-center gap-3 p-3 bg-surface-3 rounded-lg">
                                 <span className="text-sm text-text-secondary flex-shrink-0">After:</span>
                                 <div className="flex items-center gap-2 flex-1">
                                     <button
-                                        onClick={() => setSongCount(Math.max(1, songCount - 1))}
+                                        type="button"
+                                        aria-label={isPodcast ? 'Decrease episode count' : 'Decrease song count'}
+                                        onClick={() => setSongCount(count => Math.max(1, count - 1))}
                                         className="p-2 bg-surface-2 hover:bg-surface-hover rounded-lg transition-colors"
                                     >
                                         <Minus size={16} />
                                     </button>
                                     <input
                                         type="number"
+                                        min={1}
+                                        max={99}
+                                        aria-label={isPodcast ? 'Timer episode count' : 'Timer song count'}
                                         value={songCount}
-                                        onChange={(e) => setSongCount(Math.max(1, parseInt(e.target.value) || 1))}
+                                        onChange={(e) => {
+                                            const parsed = parseInt(e.target.value, 10);
+                                            setSongCount(Number.isFinite(parsed) ? Math.min(99, Math.max(1, parsed)) : 1);
+                                        }}
                                         className="w-16 text-center bg-surface-2 rounded-lg py-2 text-white font-medium outline-none focus:ring-2 focus:ring-brand"
                                     />
                                     <span className="text-sm text-text-secondary">
                                         {isPodcast ? 'episodes' : 'songs'}
                                     </span>
                                     <button
-                                        onClick={() => setSongCount(songCount + 1)}
+                                        type="button"
+                                        aria-label={isPodcast ? 'Increase episode count' : 'Increase song count'}
+                                        onClick={() => setSongCount(count => Math.min(99, count + 1))}
                                         className="p-2 bg-surface-2 hover:bg-surface-hover rounded-lg transition-colors"
                                     >
                                         <Plus size={16} />
@@ -499,6 +558,7 @@ export const SleepTimer: React.FC<SleepTimerProps & {
                             </div>
                         </div>
                     )}
+                    </div>
 
                     {/* Info */}
                     <p className="mt-5 text-xs text-text-subtle text-center">

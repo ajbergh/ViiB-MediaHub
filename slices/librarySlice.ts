@@ -958,9 +958,21 @@ export const createLibrarySlice: StateCreator<AppState, [], [], LibrarySlice> = 
 	  let everSawScanning = false;
       let lastCatchup: number | undefined;
 
+      let pollCancelled = false;
+      const pollWatchdog = setTimeout(() => {
+          if (isPollingActive) {
+              console.warn('Scan status polling timed out; clearing scanning state');
+              pollCancelled = true;
+              isPollingActive = false;
+              set({ isScanning: false, scanProgress: '' });
+          }
+      }, 30 * 60 * 1000);
+
       const poll = async () => {
+          if (pollCancelled) return;
           try {
               const status = await backendService.getScanStatus();
+              if (pollCancelled) return;
               console.log('🔄 Poll result:', { scanning: status.scanning, progress: status.progress });
 
 	          if (status.scanning) {
@@ -978,27 +990,36 @@ export const createLibrarySlice: StateCreator<AppState, [], [], LibrarySlice> = 
                   // either stream connects late or drops an early batch event.
                   if (lastCatchup === undefined || Date.now() - lastCatchup >= SCAN_LIBRARY_REFRESH_INTERVAL_MS) {
                     lastCatchup = Date.now();
-                    await get().syncLibraryCatalog();
+                    void get().syncLibraryCatalog().catch(error => console.warn("Scan progress refresh failed", error));
                   }
                   // Continue polling
-                  setTimeout(poll, 1000);
+                  setTimeout(() => { if (!pollCancelled) void poll(); }, 1000);
               } else {
 	              // If we haven't observed the scan start yet, keep polling briefly.
 	              // This is especially important on startup when the backend may delay
 	              // the quick scan by a couple seconds.
 	              if (!everSawScanning && Date.now() - pollStartedAt < 8000) {
-	                  setTimeout(poll, 500);
+	                  setTimeout(() => { if (!pollCancelled) void poll(); }, 500);
 	                  return;
 	              }
 
-                  const [, scanFolders] = await Promise.all([
-                    get().syncLibraryCatalog(true), backendService.getFolders().catch(() => get().scanFolders),
-                  ]);
+                  // Clear the UI indicator immediately; never gate it on a catalog
+                  // sync that can stall on a large library.
+                  clearTimeout(pollWatchdog);
+                  pollCancelled = true;
                   isPollingActive = false;
-                  set({ isScanning: false, scanProgress: "", scanFolders });
+                  set({ isScanning: false, scanProgress: "" });
+                  void Promise.all([
+                    get().syncLibraryCatalog(true),
+                    backendService.getFolders().catch(() => get().scanFolders),
+                  ]).then(([, scanFolders]) => {
+                    if (Array.isArray(scanFolders)) set({ scanFolders });
+                  }).catch(error => console.warn("Post-scan catalog refresh failed", error));
               }
           } catch (e) {
               console.error("Error polling scan status", e);
+              clearTimeout(pollWatchdog);
+              pollCancelled = true;
               isPollingActive = false;
               set({ isScanning: false, scanProgress: '' });
           }

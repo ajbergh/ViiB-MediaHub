@@ -694,7 +694,7 @@ test('Per-show and global podcast playback defaults control speed, intro/outro s
 
   // Configure global podcast defaults in Settings -> Playback & Audio.
   await page.goto('/settings');
-  await page.getByRole('button', { name: 'Playback & Audio' }).click();
+  await page.getByRole('tab', { name: 'Playback & Audio' }).click();
   await expect(page.getByRole('heading', { name: 'Podcast Playback Defaults' })).toBeVisible();
   await page.getByRole('combobox', { name: 'Global podcast default speed' }).selectOption('1.25');
   await page.getByRole('combobox', { name: 'Podcast skip back interval' }).selectOption('10');
@@ -816,7 +816,7 @@ test('Podcast Discover configures Podcast Index credentials in Settings, searche
   });
 
   await page.goto('/settings');
-  await page.getByRole('button', { name: 'Integrations & Spotify' }).click();
+  await page.getByRole('tab', { name: 'Integrations & Spotify' }).click();
   await expect(page.getByRole('heading', { name: 'Podcast Index Discovery' })).toBeVisible();
   await page.locator('#podcast-index-api-key').fill('pi-key-9999');
   await page.locator('#podcast-index-api-secret').fill('pi-secret-value');
@@ -879,7 +879,7 @@ test('Podcast Discover works out-of-the-box with built-in embedded credentials',
   await expect(page.getByText('Connect your free Podcast Index API credentials')).toHaveCount(0);
 
   await page.goto('/settings');
-  await page.getByRole('button', { name: 'Integrations & Spotify' }).click();
+  await page.getByRole('tab', { name: 'Integrations & Spotify' }).click();
   await expect(page.getByText('Enabled (Built-in)')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove Credentials' })).toHaveCount(0);
   expect(errors).toEqual([]);

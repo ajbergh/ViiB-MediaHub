@@ -11,7 +11,7 @@ import { TextInput } from '../components/ui/TextInput';
 import { PlaylistArtwork } from '../components/PlaylistArtwork';
 import { getPlaylistArtwork } from '../lib/playlistArtwork';
 import { indexPlaylistSongs, resolvePlaylistSongs } from '../lib/playlistContents';
-import { formatTime } from '../utils';
+import { formatTime, pluralize } from '../utils';
 
 const buttonClass = 'inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium bg-surface-2 hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-40 disabled:cursor-not-allowed';
 
@@ -27,19 +27,24 @@ const PlaylistEditor: React.FC<{ playlist: Playlist }> = ({ playlist }) => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
+  const [matchLimit, setMatchLimit] = useState(50);
   const songIds = draft ?? playlist.songIds;
   const dirty = draft !== null && (draft.length !== playlist.songIds.length || draft.some((id, i) => id !== playlist.songIds[i]));
   const songsById = indexPlaylistSongs(songs);
   const covers = useMemo(() => getPlaylistArtwork(songIds, songsById, albumCovers), [songIds, songsById, albumCovers]);
-  const matches = useMemo(() => {
+  const matchResults = useMemo(() => {
     const normalized = deferredQuery.trim().toLocaleLowerCase();
     const result: Song[] = [];
+    let hasMore = false;
     for (const song of songs) {
-      if (!normalized || [song.title, song.artist, song.album].some(value => value.toLocaleLowerCase().includes(normalized))) result.push(song);
-      if (result.length === 50) break;
+      const isMatch = !normalized || [song.title, song.artist, song.album].some(value => value.toLocaleLowerCase().includes(normalized));
+      if (!isMatch) continue;
+      if (result.length < matchLimit) result.push(song);
+      else { hasMore = true; break; }
     }
-    return result;
-  }, [deferredQuery, songs]);
+    return { matches: result, hasMore };
+  }, [deferredQuery, songs, matchLimit]);
+  const matches = matchResults.matches;
   const edit = (ids: string[]) => {
     if (baseIds === null) setBaseIds([...playlist.songIds]);
     setDraft(ids); setError(''); setSaved(false);
@@ -80,16 +85,18 @@ const PlaylistEditor: React.FC<{ playlist: Playlist }> = ({ playlist }) => {
       <div className="mt-6 flex flex-col sm:flex-row items-start sm:items-end gap-4 sm:gap-6">
         <div className="w-28 sm:w-36 shrink-0"><PlaylistArtwork name={playlist.name} coverUrl={playlist.coverUrl} covers={covers} /></div>
         <div className="min-w-0 flex-1">
-          <PageHeader heading={playlist.name} subtitle={`${songIds.length} tracks`} />
+          <PageHeader heading={playlist.name} subtitle={pluralize(songIds.length, 'track')} />
           <button type="button" className={buttonClass} disabled={availableSongs.length === 0 || saving} onClick={() => void playSong(availableSongs[0], availableSongs)}><Play size={14} />Play playlist</button>
         </div>
       </div>
-      <div className="mt-6 mb-4 flex items-center gap-3">
-        <button type="button" className={`${buttonClass.replace('bg-surface-2 hover:bg-surface-3', 'bg-brand hover:bg-brand-hover')} text-black`} disabled={!dirty || saving} onClick={() => void save()}>{saving ? 'Saving…' : 'Save changes'}</button>
-        <button type="button" className={buttonClass} disabled={draft === null || saving} onClick={() => { setDraft(null); setBaseIds(null); setError(''); setSaved(false); }}>Cancel</button>
-        {dirty && <span className="text-sm text-text-secondary">Unsaved changes</span>}
-        {saved && <span role="status" className="text-sm text-text-secondary">Playlist saved</span>}
-      </div>
+      {(dirty || saving || error) && (
+        <div className="mt-6 mb-4 flex flex-wrap items-center gap-3">
+          <button type="button" className={`${buttonClass.replace('bg-surface-2 hover:bg-surface-3', 'bg-brand hover:bg-brand-hover')} text-black`} disabled={!dirty || saving} onClick={() => void save()}>{saving ? 'Saving…' : 'Save changes'}</button>
+          <button type="button" className={buttonClass} disabled={draft === null || saving} onClick={() => { setDraft(null); setBaseIds(null); setError(''); setSaved(false); }}>Cancel</button>
+          {dirty && <span className="text-sm text-text-secondary">Unsaved changes</span>}
+        </div>
+      )}
+      {saved && <p role="status" className="mt-6 mb-4 text-sm text-brand">Playlist saved</p>}
       {error && <p role="alert" className="mb-4 text-error">{error}</p>}
       <fieldset disabled={saving} className="min-w-0">
         <legend className="text-lg font-semibold mb-3">Playlist contents</legend>
@@ -113,14 +120,19 @@ const PlaylistEditor: React.FC<{ playlist: Playlist }> = ({ playlist }) => {
           </ol>
         )}
         <h2 className="mt-8 mb-3 text-lg font-semibold">Add tracks</h2>
-        <TextInput aria-label="Find tracks to add" placeholder="Search by title, artist, or album" value={query} onChange={event => setQuery(event.target.value)} leftIcon={<Search size={16} />} />
-        <p className="my-3 text-sm text-text-secondary">Showing up to 50 matches. Search to narrow the list. You can add the same track more than once.</p>
+        <TextInput aria-label="Find tracks to add" placeholder="Search by title, artist, or album" value={query} onChange={event => { setQuery(event.target.value); setMatchLimit(50); }} leftIcon={<Search size={16} />} />
+        <p className="my-3 text-sm text-text-secondary">Showing up to {matchLimit} matches. Search to narrow the list. You can add the same track more than once.</p>
         {matches.length === 0 ? <p className="text-text-secondary">No matching tracks.</p> : <ul className="max-h-80 overflow-y-auto divide-y divide-surface-border">
           {matches.map(song => <li key={song.id} className="flex items-center gap-3 py-3">
             <div className="min-w-0 flex-1"><p className="truncate font-medium">{song.title}</p><p className="truncate text-sm text-text-secondary">{song.artist} · {song.album}</p></div>
             <button type="button" className={buttonClass} aria-label={`Add ${song.title} to playlist`} onClick={() => edit([...songIds, song.id])}><Plus size={16} />Add</button>
           </li>)}
         </ul>}
+        {matchResults.hasMore && (
+          <button type="button" className={`${buttonClass} mt-3`} onClick={() => setMatchLimit(limit => limit + 100)}>
+            Show more tracks
+          </button>
+        )}
       </fieldset>
     </Page>
   );

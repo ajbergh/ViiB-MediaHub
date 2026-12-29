@@ -56,7 +56,7 @@ export const Button: React.FC<ButtonProps> = ({
     `rounded-full font-semibold ${sizeClass} ` +
     'transition-all duration-150 ease-out ' +
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface-0 ' +
-    'disabled:opacity-50 disabled:pointer-events-none ' +
+    'disabled:opacity-55 disabled:saturate-0 disabled:shadow-none disabled:pointer-events-none ' +
     'motion-reduce:transition-none';
 
   const primary = cn(

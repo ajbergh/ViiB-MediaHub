@@ -251,7 +251,8 @@ const computeAlbums = (songs: AppState['songs']): DerivedAlbum[] => {
   return cachedAlbumsResult;
 };
 
-export const useAlbums = () => useStore(state => computeAlbums(state.songs));
+const selectDerivedSongs = (state: AppState) => state.songs.length > 0 ? state.songs : (state.libraryPreviewSongs ?? state.songs);
+export const useAlbums = () => useStore(state => computeAlbums(selectDerivedSongs(state)));
 
 let cachedArtistsSongsRef: AppState['songs'] | null = null;
 let cachedArtistsResult: Artist[] = [];
@@ -297,7 +298,7 @@ const computeArtists = (songs: AppState['songs']): Artist[] => {
 };
 
 const emptyArtists: Artist[] = [];
-export const useArtists = (enabled = true) => useStore(state => enabled ? computeArtists(state.songs) : emptyArtists);
+export const useArtists = (enabled = true) => useStore(state => enabled ? computeArtists(selectDerivedSongs(state)) : emptyArtists);
 
 let cachedCoversAlbumsRef: DerivedAlbum[] | null = null;
 let cachedCoversResult: Record<string, string> = {};

@@ -24,7 +24,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useStore, useAlbumCovers } from '../store';
 import { Play, Heart, MoreHorizontal, Shuffle, Clock } from 'lucide-react';
-import { formatTime, generateGradient, shuffleArray } from '../utils';
+import { formatTime, generateGradient, shuffleArray, pluralize } from '../utils';
 import { ContextMenuType } from '../types';
 import { Virtuoso, Components } from 'react-virtuoso';
 import { LikeButton } from '../components/LikeButton';
@@ -70,7 +70,7 @@ const LikedHeader: React.FC<{ context?: LikedContext }> = ({ context }) => {
                     <p className="text-xs uppercase tracking-widest text-text-secondary mb-1.5 font-bold">Playlist</p>
                     <h1 className="text-display font-extrabold tracking-tight text-text-main mb-3">Liked Songs</h1>
                     <p className="text-text-secondary text-sm font-medium">
-                        {context?.songCount || 0} songs • {context?.totalDuration || '0m'}
+                        {pluralize(context?.songCount || 0, 'song')} • {context?.totalDuration || '0 min'}
                     </p>
                 </div>
             </div>
@@ -172,7 +172,7 @@ export const LikedSongs: React.FC = () => {
                         <div className="flex-1">
                             <p className="text-xs uppercase tracking-widest text-text-secondary mb-1.5 font-bold">Playlist</p>
                             <h1 className="text-display font-extrabold tracking-tight text-text-main mb-2">Liked Songs</h1>
-                            <p className="text-text-secondary text-sm">0 songs</p>
+                            <p className="text-text-secondary text-sm">{pluralize(0, 'song')}</p>
                         </div>
                     </div>
                 </div>
@@ -228,7 +228,14 @@ export const LikedSongs: React.FC = () => {
                                         )}
                                     </div>
                                     <div className="flex flex-col truncate">
-                                        <span className={`text-sm font-medium truncate ${isCurrent ? 'text-brand' : 'text-text-main'}`}>{song.title}</span>
+                                        <button
+                                            type="button"
+                                            onClick={(e) => { e.stopPropagation(); playSong(song, likedSongs, undefined, index); }}
+                                            aria-label={`Play ${song.title}`}
+                                            className={`min-w-0 truncate rounded text-left text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${isCurrent ? 'text-brand' : 'text-text-main'}`}
+                                        >
+                                            {song.title}
+                                        </button>
                                         <span className="md:hidden text-xs text-text-subtle truncate mt-0.5">{song.artist}</span>
                                     </div>
                                 </div>

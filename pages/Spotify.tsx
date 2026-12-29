@@ -54,6 +54,7 @@ export const Spotify: React.FC = () => {
     const mediaDisabled = useStore(s => !s.spotifyConnected || s.spotifyAccountProduct !== 'premium');
     const navigate = useNavigate();
     const spotifyConnected = useStore(s => s.spotifyConnected);
+    const spotifyAuthRequired = useStore(s => s.spotifyAuthRequired);
     const spotifySessionGeneration = useStore(s => s.spotifySessionGeneration);
     const setSpotifyConnected = useStore(s => s.setSpotifyConnected);
     const spotifyUser = useStore(s => s.spotifyUser);
@@ -828,9 +829,28 @@ export const Spotify: React.FC = () => {
                 <h1 className="text-display flex items-center gap-3 mb-6">
                     <SpotifyIcon className="text-brand" size={32} /> Spotify
                 </h1>
-                <div className="bg-gradient-to-br from-brand/20 to-surface-1 p-4 sm:p-6 rounded-2xl border border-brand/30 mb-6">
-                    <h2 className="text-section font-semibold mb-2">Your Spotify account</h2>
+                <div className={`p-4 sm:p-6 rounded-2xl border mb-6 ${
+                    spotifyAuthRequired
+                        ? 'bg-warning/10 border-warning/40'
+                        : 'bg-surface-2 border-surface-border'
+                }`}>
+                    <h2 className="text-section font-semibold mb-2">
+                        {spotifyAuthRequired ? 'Spotify session expired' : 'Your Spotify account'}
+                    </h2>
+                    {spotifyAuthRequired && (
+                        <p className="mb-3 text-sm text-warning">Reconnect to restore your library, streaming, and downloads.</p>
+                    )}
                     <SpotifySessionConnect guest />
+                </div>
+                <div className="mb-6 max-w-3xl rounded-xl border border-surface-border bg-surface-1 p-4">
+                    <h2 className="font-semibold text-text-main">Browse the public Spotify catalog</h2>
+                    <p className="mt-1 text-sm text-text-secondary">
+                        Search for songs, albums, artists, and playlists — or paste a Spotify link — without signing in.
+                        Sign in to add your saved library, streaming, and downloads.
+                    </p>
+                    {spotifyAuthRequired && (
+                        <p className="mt-2 text-sm text-text-subtle">Guest browsing is still available; account features require a new connection.</p>
+                    )}
                 </div>
                 <SpotifyGuestLookup cardColumns={cardCols} onCardColumnsChange={handleCardColsChange} />
             </div>

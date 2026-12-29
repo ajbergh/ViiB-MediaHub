@@ -37,6 +37,7 @@ it.each([
     );
   });
 
-  expect(host.querySelector('header span')?.textContent).toBe(title);
+  expect(host.querySelector('header')?.textContent).toContain('ViiB');
+  expect(host.querySelector('header .sr-only')?.textContent).toBe(title);
   expect(host.textContent).not.toContain('AI DJ');
 });

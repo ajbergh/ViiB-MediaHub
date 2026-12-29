@@ -33,6 +33,28 @@ export const formatTime = (seconds: number): string => {
   return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
 };
 
+/** Formats a count with locale grouping separators. */
+export const formatCount = (value: number): string => {
+  if (!Number.isFinite(value)) return '0';
+  return Math.round(value).toLocaleString();
+};
+
+/** Returns "1 song" / "12 songs" with a grouped number. */
+export const pluralize = (count: number, singular: string, plural = `${singular}s`): string => (
+  `${formatCount(count)} ${Math.abs(count) === 1 ? singular : plural}`
+);
+
+/** Formats aggregate durations such as playlists/genres without huge minute counts. */
+export const formatLongDuration = (seconds: number): string => {
+  if (!Number.isFinite(seconds) || seconds <= 0) return '0 min';
+  const totalMinutes = Math.floor(seconds / 60);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours > 0) return `${hours} hr ${minutes} min`;
+  if (totalMinutes > 0) return `${totalMinutes} min`;
+  return `${Math.max(1, Math.round(seconds))} sec`;
+};
+
 export const generateGradient = (seed: string) => {
   let hash = 0;
   for (let i = 0; i < seed.length; i++) {

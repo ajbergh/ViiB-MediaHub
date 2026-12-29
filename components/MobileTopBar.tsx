@@ -52,7 +52,8 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({ onOpenMenu }) => {
       </button>
       <div className="flex items-center gap-2 min-w-0">
         <img src={SmallLogo} alt="" aria-hidden="true" className="h-5 w-5 object-contain" />
-        <span className="text-sm font-bold text-text-main truncate">{title}</span>
+        <span className="text-sm font-bold text-text-main truncate">ViiB</span>
+        <span className="sr-only">{title}</span>
       </div>
       <div className="w-8" aria-hidden="true" />
     </header>

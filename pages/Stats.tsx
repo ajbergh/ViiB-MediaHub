@@ -12,15 +12,16 @@ import { Page, PageHeader } from '../components/ui/Page';
 import { EmptyState } from '../components/EmptyState';
 import { EMPTY_STATE } from '../lib/emptyStateCopy';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useStore, useAlbums, useArtists } from '../store';
 import { useNavigate } from 'react-router';
 import { 
     BarChart3, Clock, Music, Disc, Mic2, Headphones, 
     TrendingUp, Calendar, Play, Star, Award, Zap
 } from 'lucide-react';
-import { formatTime, coverBackground } from '../utils';
+import { formatTime, coverBackground, formatCount, pluralize } from '../utils';
 import { Song } from '../types';
+import { splitArtistNames } from '../lib/artistNames';
 
 interface StatCardProps {
     icon: React.ReactNode;
@@ -96,7 +97,7 @@ const TopItem: React.FC<TopItemProps> = ({ rank, title, subtitle, plays, imageUr
             <p className="text-xs text-text-secondary truncate">{subtitle}</p>
         </div>
         <div className="text-right">
-            <p className="text-sm font-semibold text-text-main">{plays}</p>
+            <p className="text-sm font-semibold text-text-main">{formatCount(plays)}</p>
             <p className="text-[11px] text-text-subtle">plays</p>
         </div>
     </button>
@@ -104,9 +105,11 @@ const TopItem: React.FC<TopItemProps> = ({ rank, title, subtitle, plays, imageUr
 
 export const Stats: React.FC = () => {
     const songs = useStore(state => state.songs);
+    const artistImages = useStore(state => state.artistMetadata);
     const albums = useAlbums();
     const artists = useArtists();
     const navigate = useNavigate();
+    const [trendRange, setTrendRange] = useState<7 | 30>(7);
 
     // Calculate statistics
     const stats = useMemo(() => {
@@ -125,20 +128,29 @@ export const Stats: React.FC = () => {
         // Top artists by play count
         const artistPlays: Record<string, { plays: number; songs: Song[] }> = {};
         songs.forEach(song => {
-            if (!artistPlays[song.artist]) {
-                artistPlays[song.artist] = { plays: 0, songs: [] };
+            const names = splitArtistNames(song.artist || '');
+            for (const name of new Set(names)) {
+                if (!artistPlays[name]) {
+                    artistPlays[name] = { plays: 0, songs: [] };
+                }
+                artistPlays[name].plays += song.playCount || 0;
+                artistPlays[name].songs.push(song);
             }
-            artistPlays[song.artist].plays += song.playCount || 0;
-            artistPlays[song.artist].songs.push(song);
         });
         const topArtists = Object.entries(artistPlays)
             .sort((a, b) => b[1].plays - a[1].plays)
             .slice(0, 10)
-            .map(([name, data]) => ({
-                name,
-                plays: data.plays,
-                imageUrl: data.songs[0]?.coverUrl
-            }));
+            .map(([name, data]) => {
+                const nameLower = name.toLocaleLowerCase();
+                const artistEntity = artists.find(artist => artist.name.toLocaleLowerCase() === nameLower);
+                const metadataEntry = artistImages[name]
+                    ?? Object.entries(artistImages).find(([key]) => key.toLocaleLowerCase() === nameLower)?.[1];
+                return {
+                    name,
+                    plays: data.plays,
+                    imageUrl: metadataEntry?.imageUrl || artistEntity?.imageUrl,
+                };
+            });
 
         // Top albums by play count
         const albumPlays: Record<string, { plays: number; artist: string; coverUrl?: string }> = {};
@@ -200,7 +212,31 @@ export const Stats: React.FC = () => {
             totalAlbums: albums.length,
             totalArtists: artists.length
         };
-    }, [songs, albums, artists]);
+    }, [songs, albums, artists, artistImages]);
+
+    // Activity trend from each song's most recent play timestamp.
+    const activityTrend = useMemo(() => {
+        const dayMs = 24 * 60 * 60 * 1000;
+        const now = new Date();
+        const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        const buckets = Array.from({ length: trendRange }, (_, index) => {
+            const start = todayStart - (trendRange - 1 - index) * dayMs;
+            return {
+                start,
+                end: start + dayMs,
+                label: new Date(start).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+                songs: 0,
+            };
+        });
+        for (const song of songs) {
+            if (!song.lastPlayed) continue;
+            const bucket = buckets.find(item => song.lastPlayed! >= item.start && song.lastPlayed! < item.end);
+            if (bucket) bucket.songs += 1;
+        }
+        const totalSongs = buckets.reduce((acc, bucket) => acc + bucket.songs, 0);
+        const maxSongs = Math.max(1, ...buckets.map(bucket => bucket.songs));
+        return { buckets, totalSongs, maxSongs };
+    }, [songs, trendRange]);
 
     // Format duration in hours and minutes
     const formatDuration = (seconds: number): string => {
@@ -252,35 +288,94 @@ export const Stats: React.FC = () => {
                 <h2 className="text-section font-bold mb-4">
                     Overview
                 </h2>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <StatCard 
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                    <StatCard
                         icon={<Headphones size={22} />}
                         label="Total Listening Time"
                         value={formatDuration(stats.totalDuration)}
                         subtext="All time"
                         color="brand"
                     />
-                    <StatCard 
+                    <StatCard
                         icon={<Play size={22} />}
                         label="Total Plays"
-                        value={stats.totalPlays.toLocaleString()}
+                        value={formatCount(stats.totalPlays)}
                         subtext={`${stats.avgPlaysPerSong} avg per song`}
                         color="brand"
                     />
-                    <StatCard 
+                    <StatCard
                         icon={<Music size={22} />}
                         label="Songs Played"
-                        value={stats.uniqueSongsPlayed}
-                        subtext={`of ${stats.totalSongs} total`}
+                        value={formatCount(stats.uniqueSongsPlayed)}
+                        subtext={`of ${formatCount(stats.totalSongs)} total`}
                         color="accent-blue"
                     />
-                    <StatCard 
+                    <StatCard
                         icon={<Calendar size={22} />}
                         label="This Week"
-                        value={stats.playsThisWeek.toLocaleString()}
+                        value={formatCount(stats.playsThisWeek)}
                         subtext="plays"
                         color="accent-green"
                     />
+                    <StatCard
+                        icon={<TrendingUp size={22} />}
+                        label="This Month"
+                        value={formatCount(stats.playsThisMonth)}
+                        subtext="plays"
+                        color="accent-orange"
+                    />
+                </div>
+            </section>
+
+            {/* Listening Activity Trend */}
+            <section className="mb-10">
+                <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                        <h2 className="text-section font-bold flex items-center gap-2">
+                            <BarChart3 size={20} className="text-brand" />
+                            Listening Activity
+                        </h2>
+                        <p className="text-xs text-text-secondary mt-1">Songs last played per day in the selected range</p>
+                    </div>
+                    <div className="inline-flex rounded-full bg-surface-2 p-1" role="group" aria-label="Activity range">
+                        {([7, 30] as const).map(days => (
+                            <button
+                                key={days}
+                                type="button"
+                                aria-pressed={trendRange === days}
+                                onClick={() => setTrendRange(days)}
+                                className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+                                    trendRange === days ? 'bg-brand text-surface-0' : 'text-text-secondary hover:text-text-main'
+                                }`}
+                            >
+                                {days} days
+                            </button>
+                        ))}
+                    </div>
+                </div>
+                <div className="rounded-xl border border-surface-3 bg-surface-2 p-4">
+                    {activityTrend.totalSongs === 0 ? (
+                        <p className="py-8 text-center text-sm text-text-secondary">
+                            No songs were last played in the last {trendRange} days.
+                        </p>
+                    ) : (
+                        <div className="flex h-44 items-end gap-1" aria-label={`Songs last played per day over the last ${trendRange} days`}>
+                            {activityTrend.buckets.map((bucket, index) => (
+                                <div key={bucket.start} className="flex-1 min-w-0 h-full flex flex-col items-center justify-end gap-1">
+                                    <div
+                                        role="img"
+                                        aria-label={`${bucket.label}: ${pluralize(bucket.songs, 'song')} last played`}
+                                        title={`${bucket.label}: ${pluralize(bucket.songs, 'song')} last played`}
+                                        className="w-full rounded-t bg-brand/75 hover:bg-brand transition-colors"
+                                        style={{ height: bucket.songs === 0 ? '0%' : `${Math.max(3, Math.round((bucket.songs / activityTrend.maxSongs) * 100))}%` }}
+                                    />
+                                    <span className={`h-4 text-[10px] text-text-subtle ${trendRange === 30 && index % 5 !== 0 ? 'opacity-0' : ''}`}>
+                                        {bucket.label}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+                    )}
                 </div>
             </section>
 
@@ -307,7 +402,7 @@ export const Stats: React.FC = () => {
                                 <div className="flex items-center gap-4 mt-2.5 text-sm">
                                     <span className="flex items-center gap-1.5 text-brand font-bold">
                                         <Play size={14} className="fill-current" />
-                                        {stats.mostPlayedSong.playCount} plays
+                                        {pluralize(stats.mostPlayedSong.playCount || 0, 'play')}
                                     </span>
                                     <span className="text-text-subtle">
                                         ~{formatDuration((stats.mostPlayedSong.playCount || 0) * stats.mostPlayedSong.duration)} listened
@@ -335,11 +430,11 @@ export const Stats: React.FC = () => {
                                         key={artist.name}
                                         rank={idx + 1}
                                         title={artist.name}
-                                        subtitle={`${artist.plays} plays`}
+                                        subtitle={pluralize(artist.plays, 'play')}
                                         plays={artist.plays}
                                         imageUrl={artist.imageUrl}
                                         fallbackGradient={coverBackground(undefined, artist.name)}
-                                        onClick={() => navigate('/artists')}
+                                        onClick={() => navigate(`/artist/${encodeURIComponent(artist.name)}`)}
                                     />
                                 ))}
                             </div>
@@ -393,13 +488,15 @@ export const Stats: React.FC = () => {
                     </h2>
                     <div className="flex flex-wrap gap-3">
                         {stats.topGenres.map((genre, idx) => (
-                            <div 
+                            <button
+                                type="button"
                                 key={genre.name}
-                                className="px-4 py-2 rounded-full bg-surface-2 border border-surface-3 text-text-main font-medium"
+                                onClick={() => navigate(`/genres/${encodeURIComponent(genre.name)}`)}
+                                className="px-4 py-2 rounded-full bg-surface-2 border border-surface-3 text-text-main font-medium hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                             >
                                 <span className="mr-2">{genre.name}</span>
-                                <span className="text-text-subtle text-meta">{genre.plays} plays</span>
-                            </div>
+                                <span className="text-text-subtle text-meta">{pluralize(genre.plays, 'play')}</span>
+                            </button>
                         ))}
                     </div>
                 </section>
@@ -418,7 +515,7 @@ export const Stats: React.FC = () => {
                         onClick={() => navigate('/songs')}
                     >
                         <Music className="mx-auto text-accent-green mb-2" size={32} />
-                        <h3 className="text-section font-bold">{stats.totalSongs}</h3>
+                        <h3 className="text-section font-bold">{formatCount(stats.totalSongs)}</h3>
                         <p className="text-text-secondary text-sm">Songs</p>
                     </button>
                     <button
@@ -427,7 +524,7 @@ export const Stats: React.FC = () => {
                         onClick={() => navigate('/albums')}
                     >
                         <Disc className="mx-auto text-brand mb-2" size={32} />
-                        <h3 className="text-section font-bold">{stats.totalAlbums}</h3>
+                        <h3 className="text-section font-bold">{formatCount(stats.totalAlbums)}</h3>
                         <p className="text-text-secondary text-sm">Albums</p>
                     </button>
                     <button
@@ -436,7 +533,7 @@ export const Stats: React.FC = () => {
                         onClick={() => navigate('/artists')}
                     >
                         <Mic2 className="mx-auto text-accent-blue mb-2" size={32} />
-                        <h3 className="text-section font-bold">{stats.totalArtists}</h3>
+                        <h3 className="text-section font-bold">{formatCount(stats.totalArtists)}</h3>
                         <p className="text-text-secondary text-sm">Artists</p>
                     </button>
                 </div>

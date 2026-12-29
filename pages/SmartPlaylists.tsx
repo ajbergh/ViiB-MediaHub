@@ -39,6 +39,7 @@ import { apiSongToSong } from '../services/backendService';
 import { formatTime } from '../utils';
 import { Button } from '../components/ui/Button';
 import { Chip } from '../components/ui/Chip';
+import { ToggleSwitch } from '../components/ui/ToggleSwitch';
 import { TextInput } from '../components/ui/TextInput';
 
 // DJ Persona descriptions for UI
@@ -387,6 +388,36 @@ export const SmartPlaylists: React.FC = () => {
           </Button>
         </div>
 
+        <div className="mt-4 max-w-3xl">
+          <p className="text-meta text-text-secondary mb-2">Try a starter prompt:</p>
+          <div className="flex flex-wrap gap-2">
+            {(aiDjMode ? [
+              'High energy festival peak time',
+              'Late night deep house session',
+              'Sunset rooftop lounge',
+              'Underground techno journey',
+              'Warm summer pool vibes',
+            ] : [
+              'Upbeat morning workout',
+              'Late night chill vibes',
+              '90s alternative rock',
+              'Jazz for studying',
+              'Electronic dance energy',
+              'Happy Sunday morning',
+              'Focus and flow',
+            ]).map(prompt => (
+              <button
+                key={prompt}
+                type="button"
+                onClick={() => setAIDJPrompt(prompt)}
+                className="px-3 py-1.5 rounded-full bg-surface-1 hover:bg-surface-2 text-text-secondary hover:text-text-main text-sm border border-surface-3 hover:border-brand/30 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60"
+              >
+                {prompt}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div className="mt-4">
           <h4 className="text-meta text-text-secondary mb-2 flex items-center gap-2">
             <Server size={14} />
@@ -582,33 +613,29 @@ export const SmartPlaylists: React.FC = () => {
                   <option value={168}>1 week</option>
                 </select>
               </label>
-              <label className="inline-flex min-h-[36px] items-center gap-2 text-meta text-text-secondary cursor-pointer">
-                <input
-                  type="checkbox"
+              <div className="inline-flex min-h-[36px] items-center gap-2 text-meta text-text-secondary">
+                <ToggleSwitch
+                  id="smart-playlist-one-per-artist"
                   checked={aiDjOnePerArtist}
-                  onChange={(e) => setAIDJOnePerArtist(e.target.checked)}
-                  className={
-                    'w-4 h-4 rounded bg-surface-1 ' +
-                    'ring-1 ring-surface-3/80 accent-brand ' +
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-0'
-                  }
+                  onChange={setAIDJOnePerArtist}
+                  aria-label="One song per artist"
                 />
-                <span>One song per artist</span>
-              </label>
-              <label className="inline-flex min-h-[36px] items-center gap-2 text-meta text-text-secondary cursor-pointer" title="Adjust recommendations based on time of day">
-                <input
-                  type="checkbox"
+                <label htmlFor="smart-playlist-one-per-artist" className="cursor-pointer">
+                  One song per artist
+                </label>
+              </div>
+              <div className="inline-flex min-h-[36px] items-center gap-2 text-meta text-text-secondary" title="Adjust recommendations based on time of day">
+                <ToggleSwitch
+                  id="smart-playlist-time-aware"
                   checked={aiDjUseTimeContext}
-                  onChange={(e) => setAIDJUseTimeContext(e.target.checked)}
-                  className={
-                    'w-4 h-4 rounded bg-surface-1 ' +
-                    'ring-1 ring-surface-3/80 accent-brand ' +
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-0'
-                  }
+                  onChange={setAIDJUseTimeContext}
+                  aria-label="Time-aware recommendations"
                 />
-                <Sun size={14} className={aiDjUseTimeContext ? 'text-brand' : 'text-text-subtle'} />
-                <span>Time-aware</span>
-              </label>
+                <label htmlFor="smart-playlist-time-aware" className="inline-flex cursor-pointer items-center gap-2">
+                  <Sun size={14} className={aiDjUseTimeContext ? 'text-brand' : 'text-text-subtle'} />
+                  <span>Time-aware</span>
+                </label>
+              </div>
             </div>
           </>
         )}
@@ -967,39 +994,9 @@ export const SmartPlaylists: React.FC = () => {
         )}
 
         {aiDjGeneratedSongs.length === 0 && !aiDjIsLoading && (
-          <div className="flex flex-col items-center pt-8 pb-4">
-            <div className="mb-6 text-center">
-              {aiDjMode ? <Radio size={36} className="mx-auto mb-3 opacity-30" /> : <Music size={36} className="mx-auto mb-3 opacity-30" />}
-              <p className="text-text-subtle">{aiDjMode ? 'Enter a prompt above to start your DJ set.' : 'Enter a prompt above to generate a playlist.'}</p>
-            </div>
-            <div className="w-full max-w-3xl">
-              <p className="text-meta text-text-secondary mb-3">Try a starter prompt:</p>
-              <div className="flex flex-wrap gap-2">
-                {(aiDjMode ? [
-                  'High energy festival peak time',
-                  'Late night deep house session',
-                  'Sunset rooftop lounge',
-                  'Underground techno journey',
-                  'Warm summer pool vibes',
-                ] : [
-                  'Upbeat morning workout',
-                  'Late night chill vibes',
-                  '90s alternative rock',
-                  'Jazz for studying',
-                  'Electronic dance energy',
-                  'Happy Sunday morning',
-                  'Focus and flow',
-                ]).map(prompt => (
-                  <button
-                    key={prompt}
-                    onClick={() => setAIDJPrompt(prompt)}
-                    className="px-3 py-1.5 rounded-full bg-surface-1 hover:bg-surface-2 text-text-secondary hover:text-text-main text-sm border border-surface-3 hover:border-brand/30 transition-all duration-150"
-                  >
-                    {prompt}
-                  </button>
-                ))}
-              </div>
-            </div>
+          <div className="flex flex-col items-center py-10 text-center text-text-subtle">
+            {aiDjMode ? <Radio size={36} className="mx-auto mb-3 opacity-30" /> : <Music size={36} className="mx-auto mb-3 opacity-30" />}
+            <p>{aiDjMode ? 'Enter a prompt or choose a starter above to start your DJ set.' : 'Enter a prompt or choose a starter above to generate a playlist.'}</p>
           </div>
         )}
       </div>

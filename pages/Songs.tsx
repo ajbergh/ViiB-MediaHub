@@ -304,7 +304,7 @@ export const Songs: React.FC = () => {
 
   return (
     <div className="h-full min-w-0 animate-fade-in" style={gridStyle}>
-        {preview && <p role="status" className="px-4 py-2 text-sm text-text-secondary">Loading the rest of your library. Playback is available when loading finishes.</p>}
+        {preview && <p role="status" className="px-4 py-2 text-sm text-text-secondary">Loading the rest of your library… Loaded tracks are playable now.</p>}
         <Virtuoso
             useWindowScroll={false}
             customScrollParent={scrollParent ?? undefined}
@@ -315,14 +315,18 @@ export const Songs: React.FC = () => {
             itemContent={(index, song) => {
                const isCurrent = currentSongId === song.id;
                const displayCover = coverThumbnailUrl(song.coverUrl || albumCovers[song.album], 96);
+               // While the preview page is loading, play without a context queue
+               // so the queue is never frozen to the first snapshot page.
+               const playbackContext = preview ? undefined : sortedAndFilteredSongs;
+               const playbackIndex = preview ? undefined : index;
                
                return (
                 <div className="bg-surface-1 px-4 sm:px-6 lg:px-7">
                     <div 
-                        className={`${songGridClass} rounded-md px-4 py-2 items-center group transition-colors ${preview ? '' : 'hover:bg-surface-hover cursor-pointer'} ${isCurrent ? 'bg-surface-hover' : 'bg-transparent'}`}
+                        className={`${songGridClass} rounded-md px-4 py-2 items-center group transition-colors hover:bg-surface-hover cursor-pointer ${isCurrent ? 'bg-surface-hover' : 'bg-transparent'}`}
                         data-song-id={song.id}
-                        onClick={preview ? undefined : () => playSong(song, sortedAndFilteredSongs, undefined, index)}
-                        onContextMenu={preview ? undefined : (e) => openContextMenu(e, ContextMenuType.SONG, song)}
+                        onClick={() => playSong(song, playbackContext, undefined, playbackIndex)}
+                        onContextMenu={(e) => openContextMenu(e, ContextMenuType.SONG, song)}
                     >
                         <div className="text-center text-text-subtle tabular-nums text-sm relative h-full flex items-center justify-center">
                         <span className="group-hover:hidden">{isCurrent && isPlaying ? <div className="w-2.5 h-2.5 bg-brand rounded-full animate-pulse"></div> : <span className={isCurrent ? 'text-brand font-semibold' : ''}>{index + 1}</span>}</span>
@@ -338,7 +342,14 @@ export const Songs: React.FC = () => {
                             </div>
                             <div className="flex flex-col truncate">
                               <div className="flex items-center gap-1.5 truncate">
-                                <span className={`text-sm font-medium truncate ${isCurrent ? 'text-brand' : 'text-text-main'}`}>{song.title}</span>
+                                <button
+                                  type="button"
+                                  onClick={(e) => { e.stopPropagation(); playSong(song, playbackContext, undefined, playbackIndex); }}
+                                  aria-label={`Play ${song.title}`}
+                                  className={`min-w-0 truncate rounded text-left text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${isCurrent ? 'text-brand' : 'text-text-main'}`}
+                                >
+                                  {song.title}
+                                </button>
                                 {!columns.includes('bpm') && song.bpm && (
                                   <span className="hidden lg:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-surface-3 text-text-secondary flex-shrink-0">
                                     {song.bpm} BPM
@@ -393,7 +404,6 @@ export const Songs: React.FC = () => {
                         <div className="hidden md:flex items-center justify-center gap-1">
                             <Button
                               variant="ghost"
-                              disabled={Boolean(preview)}
                               className="rounded-full p-1.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 text-text-secondary hover:text-text-main"
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -404,13 +414,12 @@ export const Songs: React.FC = () => {
                             >
                               <Info size={16} />
                             </Button>
-                            {!preview && <LikeButton songId={song.id} size={16} className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100" />}
+                            <LikeButton songId={song.id} size={16} className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100" />
                         </div>
                         
                         <div className="flex justify-center relative">
                           <Button
                             variant="ghost"
-                            disabled={Boolean(preview)}
                             className="rounded-full p-1 min-w-[28px] min-h-[28px] opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
                             onClick={(e) => {
                               e.stopPropagation();

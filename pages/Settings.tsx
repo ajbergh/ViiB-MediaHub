@@ -470,6 +470,38 @@ export const Settings: React.FC = () => {
   const location = useLocation();
   const initialTab = (location.state as { tab?: SettingsTab } | null)?.tab || 'library';
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
+  const [settingsSearchQuery, setSettingsSearchQuery] = useState('');
+  const settingsSearchEntries: Array<{ tab: SettingsTab; label: string; description: string; keywords: string }> = [
+    { tab: 'library', label: 'Library Sources', description: 'Music folders, scanning, imports, database reset', keywords: 'folders scan import reset database library sources monitor watcher' },
+    { tab: 'health', label: 'Library Operations', description: 'Metadata health, track analysis, diagnostics, backups', keywords: 'health metadata analysis diagnostics repair backups restore duplicates operations' },
+    { tab: 'audio', label: 'Playback & Audio', description: 'Equalizer, crossfade, gapless, output devices, podcast defaults', keywords: 'equalizer crossfade gapless normalization audio output device dj headphones podcast playback speed skip' },
+    { tab: 'integrations', label: 'Integrations & Spotify', description: 'Spotify accounts, downloads, podcast index, Last.fm', keywords: 'spotify account downloads podcast index credentials lastfm integration streaming' },
+    { tab: 'ai', label: 'AI & Enrichment', description: 'LLM provider, API key, Ollama, semantic matching', keywords: 'ai llm enrichment provider api key ollama model semantic embeddings metadata' },
+    { tab: 'appearance', label: 'Appearance & Now Playing', description: 'Home layout, visualizer, player appearance', keywords: 'appearance home layout visualizer milkdrop visuals now playing theme' },
+    { tab: 'navigation', label: 'Navigation', description: 'Sidebar navigation groups and ordering', keywords: 'navigation sidebar groups order menu' },
+    { tab: 'system', label: 'System & Logs', description: 'Server info, support bundle, application logs', keywords: 'system logs support bundle diagnostics environment close behavior' },
+  ];
+  const settingsSearchMatches = settingsSearchQuery.trim()
+    ? settingsSearchEntries.filter(entry => {
+        const query = settingsSearchQuery.trim().toLocaleLowerCase();
+        return `${entry.label} ${entry.description} ${entry.keywords}`.toLocaleLowerCase().includes(query);
+      })
+    : [];
+  const settingsTabOrder: SettingsTab[] = ['library', 'health', 'audio', 'integrations', 'ai', 'appearance', 'navigation', 'system'];
+  const settingsTabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const handleSettingsTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, current: SettingsTab) => {
+    const index = settingsTabOrder.indexOf(current);
+    let nextIndex: number | null = null;
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % settingsTabOrder.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + settingsTabOrder.length) % settingsTabOrder.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = settingsTabOrder.length - 1;
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const nextTab = settingsTabOrder[nextIndex];
+    setActiveTab(nextTab);
+    settingsTabRefs.current[nextTab]?.focus();
+  };
   // Wails serves its WebView from wails.localhost over HTTP(S), so protocol
   // alone cannot distinguish the native desktop shell from a browser tab.
   const isBrowserRuntime = !isWailsEnvironment();
@@ -971,7 +1003,43 @@ export const Settings: React.FC = () => {
 
     return (
         <Page className="max-w-[1400px] w-full mx-auto px-4 sm:px-6 lg:px-8">
-            <h1 className="text-display mb-6">Settings</h1>
+            <h1 className="text-display mb-4 sm:mb-6">Settings</h1>
+
+      {/* Settings search */}
+      <div className="mb-4 max-w-xl">
+        <TextInput
+          aria-label="Search settings"
+          placeholder="Search settings…"
+          value={settingsSearchQuery}
+          onChange={event => setSettingsSearchQuery(event.target.value)}
+          leftIcon={<Search size={16} aria-hidden="true" />}
+        />
+        {settingsSearchQuery.trim().length > 0 && (
+          <div className="mt-2 rounded-xl border border-surface-border bg-surface-2 p-1.5 shadow-lg" role="region" aria-label="Matching settings sections">
+            {settingsSearchMatches.length > 0 ? (
+              <div className="space-y-0.5">
+                {settingsSearchMatches.map(entry => (
+                  <button
+                    key={entry.tab}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(entry.tab);
+                      setSettingsSearchQuery('');
+                      window.requestAnimationFrame(() => settingsTabRefs.current[entry.tab]?.focus());
+                    }}
+                    className="flex w-full flex-col items-start rounded-lg px-3 py-2 text-left hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                  >
+                    <span className="text-sm font-semibold text-text-main">{entry.label}</span>
+                    <span className="text-xs text-text-secondary">{entry.description}</span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="px-3 py-2 text-sm text-text-secondary">No matching settings sections.</p>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* Hidden Fallback Input */}
       <input 
@@ -986,10 +1054,17 @@ export const Settings: React.FC = () => {
       />
 
       {/* Category Tabs Header */}
-      <div className="flex items-center gap-1.5 mb-8 overflow-x-auto flex-nowrap no-scrollbar pb-4 border-b border-surface-border">
+      <div role="tablist" aria-label="Settings sections" className="flex flex-wrap items-center gap-1.5 mb-8 pb-4 border-b border-surface-border">
         <button
+          id="settings-tab-library"
+          ref={el => { settingsTabRefs.current['library'] = el; }}
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'library'}
+          aria-controls="settings-panel"
+          tabIndex={activeTab === 'library' ? 0 : -1}
           onClick={() => setActiveTab('library')}
+          onKeyDown={event => handleSettingsTabKeyDown(event, 'library')}
           className={`shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap ${
             activeTab === 'library'
               ? 'bg-text-main text-surface-0 font-bold'
@@ -1001,8 +1076,15 @@ export const Settings: React.FC = () => {
         </button>
 
         <button
+          id="settings-tab-health"
+          ref={el => { settingsTabRefs.current['health'] = el; }}
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'health'}
+          aria-controls="settings-panel"
+          tabIndex={activeTab === 'health' ? 0 : -1}
           onClick={() => setActiveTab('health')}
+          onKeyDown={event => handleSettingsTabKeyDown(event, 'health')}
           className={`shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap ${
             activeTab === 'health'
               ? 'bg-text-main text-surface-0 font-bold'
@@ -1014,8 +1096,15 @@ export const Settings: React.FC = () => {
         </button>
 
         <button
+          id="settings-tab-audio"
+          ref={el => { settingsTabRefs.current['audio'] = el; }}
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'audio'}
+          aria-controls="settings-panel"
+          tabIndex={activeTab === 'audio' ? 0 : -1}
           onClick={() => setActiveTab('audio')}
+          onKeyDown={event => handleSettingsTabKeyDown(event, 'audio')}
           className={`shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap ${
             activeTab === 'audio'
               ? 'bg-text-main text-surface-0 font-bold'
@@ -1027,8 +1116,15 @@ export const Settings: React.FC = () => {
         </button>
 
         <button
+          id="settings-tab-integrations"
+          ref={el => { settingsTabRefs.current['integrations'] = el; }}
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'integrations'}
+          aria-controls="settings-panel"
+          tabIndex={activeTab === 'integrations' ? 0 : -1}
           onClick={() => setActiveTab('integrations')}
+          onKeyDown={event => handleSettingsTabKeyDown(event, 'integrations')}
           className={`shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap ${
             activeTab === 'integrations'
               ? 'bg-text-main text-surface-0 font-bold'
@@ -1040,8 +1136,15 @@ export const Settings: React.FC = () => {
         </button>
 
         <button
+          id="settings-tab-ai"
+          ref={el => { settingsTabRefs.current['ai'] = el; }}
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'ai'}
+          aria-controls="settings-panel"
+          tabIndex={activeTab === 'ai' ? 0 : -1}
           onClick={() => setActiveTab('ai')}
+          onKeyDown={event => handleSettingsTabKeyDown(event, 'ai')}
           className={`shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap ${
             activeTab === 'ai'
               ? 'bg-text-main text-surface-0 font-bold'
@@ -1053,8 +1156,15 @@ export const Settings: React.FC = () => {
         </button>
 
         <button
+          id="settings-tab-appearance"
+          ref={el => { settingsTabRefs.current['appearance'] = el; }}
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'appearance'}
+          aria-controls="settings-panel"
+          tabIndex={activeTab === 'appearance' ? 0 : -1}
           onClick={() => setActiveTab('appearance')}
+          onKeyDown={event => handleSettingsTabKeyDown(event, 'appearance')}
           className={`shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap ${
             activeTab === 'appearance'
               ? 'bg-text-main text-surface-0 font-bold'
@@ -1066,8 +1176,15 @@ export const Settings: React.FC = () => {
         </button>
 
         <button
+          id="settings-tab-navigation"
+          ref={el => { settingsTabRefs.current['navigation'] = el; }}
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'navigation'}
+          aria-controls="settings-panel"
+          tabIndex={activeTab === 'navigation' ? 0 : -1}
           onClick={() => setActiveTab('navigation')}
+          onKeyDown={event => handleSettingsTabKeyDown(event, 'navigation')}
           className={`shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap ${
             activeTab === 'navigation'
               ? 'bg-text-main text-surface-0 font-bold'
@@ -1079,8 +1196,15 @@ export const Settings: React.FC = () => {
         </button>
 
         <button
+          id="settings-tab-system"
+          ref={el => { settingsTabRefs.current['system'] = el; }}
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'system'}
+          aria-controls="settings-panel"
+          tabIndex={activeTab === 'system' ? 0 : -1}
           onClick={() => setActiveTab('system')}
+          onKeyDown={event => handleSettingsTabKeyDown(event, 'system')}
           className={`shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap ${
             activeTab === 'system'
               ? 'bg-text-main text-surface-0 font-bold'
@@ -1092,6 +1216,13 @@ export const Settings: React.FC = () => {
         </button>
       </div>
 
+      <div
+        role="tabpanel"
+        id="settings-panel"
+        aria-labelledby={`settings-tab-${activeTab}`}
+        tabIndex={0}
+        className="focus-visible:outline-none"
+      >
       {/* TAB: LIBRARY SOURCES */}
       {activeTab === 'library' && (
         <div className="space-y-6 animate-in fade-in duration-200">
@@ -1711,14 +1842,18 @@ export const Settings: React.FC = () => {
                     </div>
                 )}
 
-                <label className="flex items-center justify-between gap-4">
-                    <span>
+                <div className="flex items-center justify-between gap-4">
+                    <label htmlFor="settings-low-power-visuals" className="cursor-pointer">
                         <span className="block font-medium text-text-main">Low-power visuals</span>
                         <span className="block text-sm text-text-subtle">Use a lightweight visualizer and a static background.</span>
-                    </span>
-                    <input type="checkbox" className="accent-brand" checked={!!audioSettings.lowPowerVisuals}
-                        onChange={event => useStore.getState().setLowPowerVisuals(event.target.checked)} />
-                </label>
+                    </label>
+                    <ToggleSwitch
+                        id="settings-low-power-visuals"
+                        checked={!!audioSettings.lowPowerVisuals}
+                        onChange={checked => useStore.getState().setLowPowerVisuals(checked)}
+                        aria-label="Low-power visuals"
+                    />
+                </div>
 
                 {/* Visualizer Overlay Settings - Show when visualizer is not OFF */}
                 {audioSettings.visualizerMode !== 'OFF' && (
@@ -1734,6 +1869,7 @@ export const Settings: React.FC = () => {
                             </div>
                             <input 
                                 type="range" 
+                                aria-label="Album art opacity"
                                 min="0" 
                                 max="100" 
                                 step="5"
@@ -1768,6 +1904,7 @@ export const Settings: React.FC = () => {
                                 </div>
                                 <input 
                                     type="range" 
+                                    aria-label="Fullscreen background opacity"
                                     min="5" 
                                     max="50" 
                                     step="5"
@@ -1796,10 +1933,12 @@ export const Settings: React.FC = () => {
                                 <p className="text-sm text-text-subtle">Overlap songs for smooth transitions</p>
                             </div>
                         </div>
-                        <span className="font-mono text-sm text-brand">{audioSettings.crossfadeDuration}s</span>
+                        <span className="font-mono text-sm text-brand">{audioSettings.crossfadeDuration === 0 ? 'Off' : `${audioSettings.crossfadeDuration}s`}</span>
                     </div>
                     <input 
                         type="range" 
+                        aria-label="Crossfade duration"
+                        aria-valuetext={audioSettings.crossfadeDuration === 0 ? 'Off' : `${audioSettings.crossfadeDuration} seconds`}
                         min="0" 
                         max="12" 
                         step="1"
@@ -2104,6 +2243,7 @@ export const Settings: React.FC = () => {
                         <div className="flex-1 min-w-[180px] flex items-center gap-4">
                             <input
                                 type="range"
+                                aria-label="Concurrent downloads"
                                 min={1}
                                 max={10}
                                 value={concurrentDownloads}
@@ -2193,6 +2333,7 @@ export const Settings: React.FC = () => {
                         <div className="flex-1 min-w-[180px] flex items-center gap-4">
                             <input
                                 type="range"
+                                aria-label="MP3 conversion workers"
                                 min={1}
                                 max={4}
                                 value={conversionWorkers}
@@ -2560,6 +2701,7 @@ export const Settings: React.FC = () => {
                           Provider
                         </label>
                         <select
+                          aria-label="AI provider"
                           value={llmProvider}
                           onChange={(e) => {
                             const newProvider = e.target.value;
@@ -2581,7 +2723,7 @@ export const Settings: React.FC = () => {
                         >
                           {llmProviders.map((p) => (
                             <option key={p.id} value={p.id}>
-                              {p.name} {!p.requiresKey && '(No API Key)'}
+                              {p.name}{!p.requiresKey && !/no api key/i.test(p.name) ? ' — no API key required' : ''}
                             </option>
                           ))}
                         </select>
@@ -2595,6 +2737,7 @@ export const Settings: React.FC = () => {
                         {llmProviders.find(p => p.id === llmProvider)?.freeformModel ? (
                           <div>
                             <TextInput
+                              aria-label="AI model"
                               value={llmModel}
                               onChange={(e) => {
                                 setLlmModel(e.target.value);
@@ -2606,6 +2749,7 @@ export const Settings: React.FC = () => {
                           </div>
                         ) : (
                           <select
+                            aria-label="AI model"
                             value={llmModel}
                             onChange={(e) => {
                               setLlmModel(e.target.value);
@@ -2631,6 +2775,7 @@ export const Settings: React.FC = () => {
                         </label>
                         <TextInput
                           type="password"
+                          aria-label="AI provider API key"
                           value={llmApiKey}
                           onChange={(e) => {
                             setLlmApiKey(e.target.value);
@@ -2649,6 +2794,7 @@ export const Settings: React.FC = () => {
                           Ollama Server URL
                         </label>
                         <TextInput
+                          aria-label="Ollama server URL"
                           value={llmBaseURL}
                           onChange={(e) => {
                             setLlmBaseURL(e.target.value);
@@ -2736,9 +2882,17 @@ export const Settings: React.FC = () => {
                       Music matching runs locally and works with any supported AI provider.
                     </p>
                   </div>
-                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${semanticStatus?.state === 'ready' ? 'bg-success/20 text-success' : semanticStatus?.state === 'error' ? 'bg-error/20 text-error' : 'bg-surface-3 text-text-subtle'}`}>
-                    {semanticStatus?.state || 'Loading'}
-                  </span>
+                  {(() => {
+                    const state = semanticStatus?.state;
+                    const pending = semanticStatus?.documentsByStatus?.pending || 0;
+                    const complete = state === 'ready' || (state === 'indexing' && pending === 0 && (semanticStatus?.progress || 0) >= 1);
+                    const label = semanticStatus?.state ? (complete ? 'Ready' : state) : 'Loading';
+                    return (
+                      <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${complete ? 'bg-success/20 text-success' : state === 'error' ? 'bg-error/20 text-error' : 'bg-surface-3 text-text-subtle'}`}>
+                        {label}
+                      </span>
+                    );
+                  })()}
                 </div>
 
                 {semanticLoading ? (
@@ -3134,6 +3288,8 @@ export const Settings: React.FC = () => {
           </section>
         </div>
       )}
+
+      </div>
 
       {/* Add Folder Browser Modal */}
       {showFolderBrowser && (

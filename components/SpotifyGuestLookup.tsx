@@ -167,6 +167,12 @@ export function SpotifyGuestLookup({ cardColumns, onCardColumnsChange }: {
                 <Button type="submit" variant="primary">Search</Button>
             </form>
             <p role="status" className="text-text-secondary">{message}</p>
+            {!result && !results && !message && (
+                <div className="max-w-3xl rounded-xl border border-dashed border-surface-border bg-surface-1 p-6 text-sm text-text-secondary">
+                    <p className="font-medium text-text-main">Try a search or paste a Spotify link</p>
+                    <p className="mt-1">Works for public tracks, albums, artists, and playlists without a Spotify account. Local copies you already own can be played from matching track results.</p>
+                </div>
+            )}
             {result && (
                 <div className="space-y-4 mt-4">
                     {results && <Button variant="ghost" leftIcon={<ArrowLeft size={16} />} onClick={backToResults}>Back to results</Button>}
