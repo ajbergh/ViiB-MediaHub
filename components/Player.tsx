@@ -473,7 +473,7 @@ export const Player: React.FC = () => {
               </div>
 
               <div className="flex items-center gap-2">
-                <div className="flex flex-col items-center gap-1.5 opacity-45 pointer-events-none" aria-hidden="true">
+                <div className="flex flex-col items-center gap-1.5 pointer-events-none" aria-hidden="true">
                   <div className="flex items-center gap-3 md:gap-5">
                     <Shuffle size={16} className="hidden md:block text-text-subtle" />
                     <SkipBack size={18} className="text-text-subtle fill-current" />

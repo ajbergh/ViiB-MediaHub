@@ -18,6 +18,8 @@ export const AudioOutputSettings: React.FC = () => {
     const [audioDevices, setAudioDevices] = useState<MediaDeviceInfo[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
+    const [permissionError, setPermissionError] = useState<string | null>(null);
+    const [permissionBusy, setPermissionBusy] = useState(false);
     const [refreshNonce, setRefreshNonce] = useState(0);
 
     // Enumerate available audio output devices without prompting for microphone access.
@@ -61,9 +63,41 @@ export const AudioOutputSettings: React.FC = () => {
         };
     }, [refreshNonce]);
 
+    const outputDevices = audioDevices.filter((device, index, devices) => {
+        if (!device.deviceId || device.deviceId === 'default') return false;
+        return devices.findIndex(candidate => candidate.deviceId === device.deviceId) === index;
+    });
+    const needsDevicePermission = audioDevices.length === 0 || audioDevices.some(device => !device.label || !device.deviceId);
+
+    // Request audio permission only from an explicit user action so the
+    // initial settings view does not trigger a microphone prompt.
+    const requestDeviceLabels = async () => {
+        setPermissionError(null);
+        if (!navigator.mediaDevices?.getUserMedia) {
+            setPermissionError('This runtime cannot request audio permission to reveal device names.');
+            return;
+        }
+        setPermissionBusy(true);
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            stream.getTracks().forEach(track => track.stop());
+            setRefreshNonce(value => value + 1);
+        } catch (error) {
+            console.error('Failed to request audio device permission:', error);
+            setPermissionError(error instanceof Error ? error.message : 'Audio access was denied.');
+        } finally {
+            setPermissionBusy(false);
+        }
+    };
+
+    // Treat the browser's literal "default" device id as the System Default option.
+    const normalizeDeviceId = (deviceId?: string) => (!deviceId || deviceId === 'default' ? '' : deviceId);
+    const selectedMainOutput = normalizeDeviceId(audioSettings.mainOutputDevice);
+    const selectedHeadphoneOutput = normalizeDeviceId(audioSettings.headphoneOutputDevice);
+
     // Check if selected device is still available
     const isDeviceAvailable = (deviceId: string) => {
-        if (!deviceId) return true; // Default device always available
+        if (!deviceId || deviceId === 'default') return true; // Default device always available
         return audioDevices.some(d => d.deviceId === deviceId);
     };
 
@@ -122,6 +156,30 @@ export const AudioOutputSettings: React.FC = () => {
                 headphone output allows previewing (cueing) tracks before mixing them live.
             </p>
 
+            {needsDevicePermission && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-surface-border bg-surface-1 p-3 text-xs text-text-secondary">
+                    <span>
+                        {audioDevices.length === 0
+                            ? 'Grant audio access to discover playback devices and enable separate DJ outputs.'
+                            : 'Grant audio access to reveal device names and distinct outputs for DJ routing.'}
+                    </span>
+                    <button
+                        type="button"
+                        onClick={() => void requestDeviceLabels()}
+                        disabled={permissionBusy}
+                        className="inline-flex items-center gap-2 rounded-full border border-surface-border px-3 py-1 text-xs font-semibold text-text-main hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                        {permissionBusy && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
+                        {permissionBusy ? 'Requesting access…' : 'Allow audio access'}
+                    </button>
+                    {permissionError && (
+                        <p role="alert" className="w-full text-warning">
+                            Could not unlock audio devices: {permissionError}
+                        </p>
+                    )}
+                </div>
+            )}
+
             {audioDevices.length === 0 ? (
                 <p className="text-sm text-amber-400">No audio output devices found</p>
             ) : (
@@ -139,14 +197,14 @@ export const AudioOutputSettings: React.FC = () => {
                         </div>
                         <select
                             aria-label="Main output device"
-                            value={audioSettings.mainOutputDevice || ''}
+                            value={selectedMainOutput}
                             onChange={(e) => setMainOutputDevice(e.target.value)}
                             className="w-full sm:w-auto sm:max-w-[250px] max-w-full bg-surface-1 border border-surface-border rounded px-3 py-2 text-sm text-text-main focus:border-brand outline-none"
                         >
                             <option value="">System Default</option>
-                            {audioDevices.map(device => (
+                            {outputDevices.map((device, index) => (
                                 <option key={device.deviceId} value={device.deviceId}>
-                                    {device.label || `Device ${device.deviceId.slice(0, 8)}...`}
+                                    {device.label || `Audio output ${index + 1}`}
                                 </option>
                             ))}
                         </select>
@@ -165,21 +223,21 @@ export const AudioOutputSettings: React.FC = () => {
                         </div>
                         <select
                             aria-label="Headphone output device"
-                            value={audioSettings.headphoneOutputDevice || ''}
+                            value={selectedHeadphoneOutput}
                             onChange={(e) => setHeadphoneOutputDevice(e.target.value)}
                             className="w-full sm:w-auto sm:max-w-[250px] max-w-full bg-surface-1 border border-surface-border rounded px-3 py-2 text-sm text-text-main focus:border-brand outline-none"
                         >
                             <option value="">System Default</option>
-                            {audioDevices.map(device => (
+                            {outputDevices.map((device, index) => (
                                 <option key={device.deviceId} value={device.deviceId}>
-                                    {device.label || `Device ${device.deviceId.slice(0, 8)}...`}
+                                    {device.label || `Audio output ${index + 1}`}
                                 </option>
                             ))}
                         </select>
                     </div>
 
                     {/* Warning if devices are the same */}
-                    {audioSettings.mainOutputDevice === audioSettings.headphoneOutputDevice && (
+                    {selectedMainOutput === selectedHeadphoneOutput && (
                         <div className="flex items-center gap-2 text-amber-400 text-xs bg-amber-400/10 p-2 rounded">
                             <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
                             <span>

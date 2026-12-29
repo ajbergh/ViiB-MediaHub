@@ -203,8 +203,16 @@ export const Search: React.FC = () => {
   const rememberSearch = (term: string) => {
     const trimmed = term.trim();
     if (trimmed.length < 2) return;
+    const trimmedLower = trimmed.toLocaleLowerCase();
     setRecentSearches(previous => {
-      const next = [trimmed, ...previous.filter(item => item.toLocaleLowerCase() !== trimmed.toLocaleLowerCase())].slice(0, 6);
+      const next = [
+        trimmed,
+        ...previous.filter(item => {
+          const lower = item.toLocaleLowerCase();
+          // Drop duplicates and shorter prefixes of the newly committed query.
+          return lower !== trimmedLower && !trimmedLower.startsWith(lower);
+        }),
+      ].slice(0, 6);
       try { localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next)); } catch { /* ignore storage limits */ }
       return next;
     });
@@ -228,11 +236,17 @@ export const Search: React.FC = () => {
       const trimmed = input.trim();
       setQuery(trimmed);
       setLocalSearchQuery(trimmed);
-      rememberSearch(trimmed);
     }, 250);
     return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [input, setLocalSearchQuery]);
+
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (trimmed.length < 2) return;
+    const timer = window.setTimeout(() => rememberSearch(trimmed), 800);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -402,7 +416,12 @@ export const Search: React.FC = () => {
       ) : totalResults === 0 ? (
         <EmptySearchResults query={query} onClear={clearSearch} />
       ) : (
-        <div className="flex-1 overflow-y-auto pb-32 space-y-8">
+        <div
+          className="flex-1 overflow-y-auto pb-32 space-y-8"
+          onClickCapture={() => {
+            if (query.trim().length >= 2) rememberSearch(query);
+          }}
+        >
           {(tab === 'all' || tab === 'artists') && results.artists.length > 0 && (
             <section>
               <div className="mb-4 flex items-center justify-between gap-3">

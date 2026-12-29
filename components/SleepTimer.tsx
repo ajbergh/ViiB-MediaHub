@@ -300,6 +300,23 @@ export const SleepTimer: React.FC<SleepTimerProps & {
     const [songCount, setSongCount] = useState(3);
     const [activeTab, setActiveTab] = useState<'time' | 'songs'>('time');
     const dialogRef = useFocusTrap<HTMLDivElement>(isOpen, onClose);
+    const tabRefs = useRef<Record<'time' | 'songs', HTMLButtonElement | null>>({ time: null, songs: null });
+
+    const selectTab = (tab: 'time' | 'songs') => setActiveTab(tab);
+    const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, current: 'time' | 'songs') => {
+        const order: Array<'time' | 'songs'> = ['time', 'songs'];
+        const index = order.indexOf(current);
+        let nextIndex: number | null = null;
+        if (event.key === 'ArrowRight') nextIndex = (index + 1) % order.length;
+        else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + order.length) % order.length;
+        else if (event.key === 'Home') nextIndex = 0;
+        else if (event.key === 'End') nextIndex = order.length - 1;
+        if (nextIndex === null) return;
+        event.preventDefault();
+        const nextTab = order[nextIndex];
+        selectTab(nextTab);
+        tabRefs.current[nextTab]?.focus();
+    };
 
     if (!isOpen) return null;
 
@@ -379,10 +396,15 @@ export const SleepTimer: React.FC<SleepTimerProps & {
                     {/* Tab Selector */}
                     <div role="tablist" aria-label="Sleep timer mode" className="flex gap-2 mb-3 p-1 bg-surface-3 rounded-lg">
                         <button
+                            ref={el => { tabRefs.current.time = el; }}
+                            id="sleep-timer-tab-time"
                             type="button"
                             role="tab"
                             aria-selected={activeTab === 'time'}
-                            onClick={() => setActiveTab('time')}
+                            aria-controls="sleep-timer-panel"
+                            tabIndex={activeTab === 'time' ? 0 : -1}
+                            onClick={() => selectTab('time')}
+                            onKeyDown={event => handleTabKeyDown(event, 'time')}
                             className={`flex-1 flex items-center justify-center gap-2 py-2 px-4 rounded-md text-sm font-medium transition-colors ${
                                 activeTab === 'time' 
                                     ? 'bg-surface-1 text-white shadow' 
@@ -393,10 +415,15 @@ export const SleepTimer: React.FC<SleepTimerProps & {
                             By Time
                         </button>
                         <button
+                            ref={el => { tabRefs.current.songs = el; }}
+                            id="sleep-timer-tab-songs"
                             type="button"
                             role="tab"
                             aria-selected={activeTab === 'songs'}
-                            onClick={() => setActiveTab('songs')}
+                            aria-controls="sleep-timer-panel"
+                            tabIndex={activeTab === 'songs' ? 0 : -1}
+                            onClick={() => selectTab('songs')}
+                            onKeyDown={event => handleTabKeyDown(event, 'songs')}
                             className={`flex-1 flex items-center justify-center gap-2 py-2 px-4 rounded-md text-sm font-medium transition-colors ${
                                 activeTab === 'songs' 
                                     ? 'bg-surface-1 text-white shadow' 
@@ -416,6 +443,13 @@ export const SleepTimer: React.FC<SleepTimerProps & {
                         {isPodcast ? 'Stop at end of this episode' : 'Stop at end of this song'}
                     </button>
 
+                    <div
+                        role="tabpanel"
+                        id="sleep-timer-panel"
+                        aria-labelledby={`sleep-timer-tab-${activeTab}`}
+                        tabIndex={0}
+                        className="focus-visible:outline-none"
+                    >
                     {/* Time-based Options */}
                     {activeTab === 'time' && (
                         <div className="space-y-4">
@@ -450,14 +484,17 @@ export const SleepTimer: React.FC<SleepTimerProps & {
                                         max={480}
                                         aria-label="Custom timer minutes"
                                         value={customMinutes}
-                                        onChange={(e) => setCustomMinutes(Math.max(1, parseInt(e.target.value) || 1))}
+                                        onChange={(e) => {
+                                            const parsed = parseInt(e.target.value, 10);
+                                            setCustomMinutes(Number.isFinite(parsed) ? Math.min(480, Math.max(1, parsed)) : 1);
+                                        }}
                                         className="w-16 text-center bg-surface-2 rounded-lg py-2 text-white font-medium outline-none focus:ring-2 focus:ring-brand"
                                     />
                                     <span className="text-sm text-text-secondary">min</span>
                                     <button
                                         type="button"
                                         aria-label="Increase custom minutes by 5"
-                                        onClick={() => setCustomMinutes(value => value + 5)}
+                                        onClick={() => setCustomMinutes(value => Math.min(480, value + 5))}
                                         className="p-2 bg-surface-2 hover:bg-surface-hover rounded-lg transition-colors"
                                     >
                                         <Plus size={16} />
@@ -494,7 +531,10 @@ export const SleepTimer: React.FC<SleepTimerProps & {
                                         max={99}
                                         aria-label={isPodcast ? 'Timer episode count' : 'Timer song count'}
                                         value={songCount}
-                                        onChange={(e) => setSongCount(Math.max(1, parseInt(e.target.value) || 1))}
+                                        onChange={(e) => {
+                                            const parsed = parseInt(e.target.value, 10);
+                                            setSongCount(Number.isFinite(parsed) ? Math.min(99, Math.max(1, parsed)) : 1);
+                                        }}
                                         className="w-16 text-center bg-surface-2 rounded-lg py-2 text-white font-medium outline-none focus:ring-2 focus:ring-brand"
                                     />
                                     <span className="text-sm text-text-secondary">
@@ -503,7 +543,7 @@ export const SleepTimer: React.FC<SleepTimerProps & {
                                     <button
                                         type="button"
                                         aria-label={isPodcast ? 'Increase episode count' : 'Increase song count'}
-                                        onClick={() => setSongCount(count => count + 1)}
+                                        onClick={() => setSongCount(count => Math.min(99, count + 1))}
                                         className="p-2 bg-surface-2 hover:bg-surface-hover rounded-lg transition-colors"
                                     >
                                         <Plus size={16} />
@@ -518,6 +558,7 @@ export const SleepTimer: React.FC<SleepTimerProps & {
                             </div>
                         </div>
                     )}
+                    </div>
 
                     {/* Info */}
                     <p className="mt-5 text-xs text-text-subtle text-center">

@@ -19,7 +19,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Virtuoso, VirtuosoHandle } from 'react-virtuoso';
 import { useStore, useAlbumCovers } from '../store';
-import { X, Trash2, GripVertical, Play, LocateFixed } from 'lucide-react';
+import { X, Trash2, GripVertical, Play, LocateFixed, Save } from 'lucide-react';
 import { generateGradient, formatTime, coverBackground, pluralize } from '../utils';
 import { ContextMenuType, Song } from '../types';
 import { EmptyQueue } from './EmptyState';
@@ -133,12 +133,16 @@ export const Queue: React.FC = () => {
   const playQueueItem = useStore((state) => state.playQueueItem);
   const clearQueue = useStore((state) => state.clearQueue);
   const showConfirmDialog = useStore((state) => state.showConfirmDialog);
+  const closeConfirmDialog = useStore((state) => state.closeConfirmDialog);
   const openContextMenu = useStore((state) => state.openContextMenu);
+  const createPlaylist = useStore((state) => state.createPlaylist);
+  const showToast = useStore((state) => state.showToast);
 
   const albumCovers = useAlbumCovers();
   const [draggedItemIndex, setDraggedItemIndex] = useState<number | null>(null);
   const draggedIndex = useRef<number | null>(null);
   const [height, setHeight] = useState(520);
+  const [savingPlaylist, setSavingPlaylist] = useState(false);
   const virtuosoRef = useRef<VirtuosoHandle>(null);
 
   const handleDragStart = useCallback((e: React.DragEvent, index: number) => {
@@ -159,6 +163,21 @@ export const Queue: React.FC = () => {
     setDraggedItemIndex(null);
     if (dragged !== null && dragged !== index) reorderQueue(dragged, index);
   }, [reorderQueue]);
+
+  const handleSaveQueueAsPlaylist = async () => {
+    if (queue.length === 0 || savingPlaylist) return;
+    setSavingPlaylist(true);
+    try {
+      const stamp = new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+      const name = `Queue — ${stamp}`;
+      const created = await createPlaylist(name, queue.map(song => song.id));
+      showToast({ type: 'success', message: `Saved ${pluralize(queue.length, 'track')} to playlist “${created?.name ?? name}”.` });
+    } catch (error) {
+      showToast({ type: 'error', message: error instanceof Error ? error.message : 'Unable to save queue as a playlist.' });
+    } finally {
+      setSavingPlaylist(false);
+    }
+  };
 
   const handleDragEnd = useCallback(() => {
     draggedIndex.current = null;
@@ -239,12 +258,27 @@ export const Queue: React.FC = () => {
           )}
           {queue.length > 0 && (
             <button
+              type="button"
+              onClick={() => void handleSaveQueueAsPlaylist()}
+              disabled={savingPlaylist}
+              aria-label="Save queue as playlist"
+              title="Save queue as playlist"
+              className="min-w-[32px] min-h-[32px] inline-flex items-center justify-center rounded-full text-text-secondary hover:bg-surface-hover hover:text-text-main disabled:cursor-not-allowed disabled:opacity-50 transition-colors"
+            >
+              <Save size={16} aria-hidden="true" />
+            </button>
+          )}
+          {queue.length > 0 && (
+            <button
               onClick={() => showConfirmDialog({
                 title: 'Clear queue?',
                 message: 'This removes all tracks after the currently playing track. The current track stays in the queue.',
                 confirmLabel: 'Clear queue',
                 variant: 'danger',
-                onConfirm: clearQueue,
+                onConfirm: () => {
+                  clearQueue();
+                  closeConfirmDialog();
+                },
               })}
               className="min-w-[32px] min-h-[32px] inline-flex items-center justify-center text-xs font-semibold text-text-secondary hover:text-text-main px-2.5 py-1 rounded hover:bg-surface-hover transition-colors"
             >

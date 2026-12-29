@@ -161,7 +161,7 @@ const App: React.FC = () => {
       <BrowserRouter>
         <Layout>
           <Suspense fallback={
-            <div role="status" className="flex h-full min-h-[240px] items-center justify-center gap-3 p-6 text-text-secondary">
+            <div role="status" data-app-loading="true" className="flex h-full min-h-[240px] items-center justify-center gap-3 p-6 text-text-secondary">
               <span className="h-4 w-4 rounded-full border-2 border-surface-3 border-t-brand animate-spin" aria-hidden="true" />
               Loading ViiB…
             </div>

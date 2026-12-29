@@ -26,7 +26,8 @@ test('primary surfaces render without page errors, overflow, or unlabeled contro
   for (const route of PRIMARY_ROUTES) {
     await page.goto(route, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('main, [data-dj-workspace]').first()).toBeVisible({ timeout: 15000 });
-    await page.waitForTimeout(350);
+    await expect(page.locator('[data-app-loading]')).toHaveCount(0, { timeout: 15000 });
+    await page.waitForTimeout(100);
 
     const issues = await page.evaluate(() => {
       const visible = (el: Element) => {

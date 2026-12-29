@@ -518,6 +518,7 @@ export const Podcasts: React.FC = () => {
   const [exporting, setExporting] = useState(false);
   const [opml, setOPML] = useState<PodcastOPMLImportPreview | null>(null);
   const [opmlFileName, setOpmlFileName] = useState('');
+  const [opmlDragActive, setOpmlDragActive] = useState(false);
   const [importMode, setImportMode] = useState<'idle' | 'preview' | 'import'>('idle');
   const [importDone, setImportDone] = useState(0);
   const [importSummary, setImportSummary] = useState('');
@@ -1197,7 +1198,34 @@ export const Podcasts: React.FC = () => {
                   <p className="mb-3 text-sm text-text-secondary">
                     Choose an OPML 2.0 file from another podcast app. Preview happens without contacting publishers; following each feed begins only when you confirm.
                   </p>
-                  <div className="flex flex-wrap items-center gap-3">
+                  <div
+                    className={`flex flex-wrap items-center gap-3 rounded-xl border border-dashed p-3 transition-colors ${
+                      opmlDragActive ? 'border-brand bg-brand/10' : 'border-surface-border bg-surface-1/40'
+                    }`}
+                    onDragEnter={event => {
+                      if (importMode !== 'idle' || !event.dataTransfer.types.includes('Files')) return;
+                      event.preventDefault();
+                      setOpmlDragActive(true);
+                    }}
+                    onDragOver={event => {
+                      if (importMode !== 'idle' || !event.dataTransfer.types.includes('Files')) return;
+                      event.preventDefault();
+                      event.dataTransfer.dropEffect = 'copy';
+                      setOpmlDragActive(true);
+                    }}
+                    onDragLeave={event => {
+                      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpmlDragActive(false);
+                    }}
+                    onDrop={event => {
+                      event.preventDefault();
+                      setOpmlDragActive(false);
+                      if (importMode !== 'idle') return;
+                      const file = event.dataTransfer.files?.[0];
+                      if (!file) return;
+                      setOpmlFileName(file.name);
+                      void previewOPMLFile(file);
+                    }}
+                  >
                     <input
                       id="podcast-opml-file"
                       type="file"
@@ -1221,7 +1249,9 @@ export const Podcasts: React.FC = () => {
                       <Upload size={15} aria-hidden="true" />
                       Choose OPML file
                     </label>
-                    <span className="text-sm text-text-secondary truncate">{opmlFileName || 'No file chosen'}</span>
+                    <span className="text-sm text-text-secondary truncate">
+                      {opmlFileName || 'No file chosen — or drag and drop an .opml file here'}
+                    </span>
                   </div>
                   {importMode === 'preview' && (
                     <p role="status" className="mt-3 text-sm text-text-secondary">

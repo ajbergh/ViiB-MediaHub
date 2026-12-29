@@ -173,7 +173,11 @@ export const MetadataHealthWidget: React.FC = () => {
       {/* Progress Bars Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
         {/* Core Tags */}
-        <div className="p-3.5 rounded-xl bg-surface-2/60 border border-surface-border/60 space-y-2">
+        <button
+          type="button"
+          onClick={() => navigate('/songs')}
+          className="group p-3.5 rounded-xl bg-surface-2/60 border border-surface-border/60 space-y-2 text-left w-full hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand transition-colors"
+        >
           <div className="flex justify-between items-center">
             <span className="font-semibold text-text-main flex items-center gap-1.5">
               <CheckCircle2 size={14} className="text-brand" />
@@ -185,10 +189,14 @@ export const MetadataHealthWidget: React.FC = () => {
             <div className="h-full bg-brand transition-all duration-500" style={{ width: `${stats.corePercent}%` }} />
           </div>
           <span className="text-[10px] text-text-subtle block">Title, Artist & Album metadata</span>
-        </div>
+        </button>
 
         {/* Genres */}
-        <div className="p-3.5 rounded-xl bg-surface-2/60 border border-surface-border/60 space-y-2">
+        <button
+          type="button"
+          onClick={() => navigate('/genres')}
+          className="group p-3.5 rounded-xl bg-surface-2/60 border border-surface-border/60 space-y-2 text-left w-full hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand transition-colors"
+        >
           <div className="flex justify-between items-center">
             <span className="font-semibold text-text-main flex items-center gap-1.5">
               <Tag size={14} className="text-accent-orange" />
@@ -200,10 +208,14 @@ export const MetadataHealthWidget: React.FC = () => {
             <div className="h-full bg-accent-orange transition-all duration-500" style={{ width: `${stats.genrePercent}%` }} />
           </div>
           <span className="text-[10px] text-text-subtle block">Tracks with assigned genre tags</span>
-        </div>
+        </button>
 
         {/* Release Year */}
-        <div className="p-3.5 rounded-xl bg-surface-2/60 border border-surface-border/60 space-y-2">
+        <button
+          type="button"
+          onClick={() => navigate('/songs')}
+          className="group p-3.5 rounded-xl bg-surface-2/60 border border-surface-border/60 space-y-2 text-left w-full hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand transition-colors"
+        >
           <div className="flex justify-between items-center">
             <span className="font-semibold text-text-main flex items-center gap-1.5">
               <Calendar size={14} className="text-amber-400" />
@@ -215,10 +227,14 @@ export const MetadataHealthWidget: React.FC = () => {
             <div className="h-full bg-amber-400 transition-all duration-500" style={{ width: `${stats.yearPercent}%` }} />
           </div>
           <span className="text-[10px] text-text-subtle block">Year tags ({stats.originalYearPercent}% original release)</span>
-        </div>
+        </button>
 
         {/* AI Mood */}
-        <div className="p-3.5 rounded-xl bg-surface-2/60 border border-surface-border/60 space-y-2">
+        <button
+          type="button"
+          onClick={() => navigate('/settings', { state: { tab: 'ai' } })}
+          className="group p-3.5 rounded-xl bg-surface-2/60 border border-surface-border/60 space-y-2 text-left w-full hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand transition-colors"
+        >
           <div className="flex justify-between items-center">
             <span className="font-semibold text-text-main flex items-center gap-1.5">
               <Sparkles size={14} className="text-accent-purple" />
@@ -230,10 +246,14 @@ export const MetadataHealthWidget: React.FC = () => {
             <div className="h-full bg-accent-purple transition-all duration-500" style={{ width: `${stats.aiPercent}%` }} />
           </div>
           <span className="text-[10px] text-text-subtle block">AI-enriched mood metadata</span>
-        </div>
+        </button>
 
         {/* Local Tempo & Key Analysis */}
-        <div className="p-3.5 rounded-xl bg-surface-2/60 border border-surface-border/60 space-y-2">
+        <button
+          type="button"
+          onClick={() => navigate('/settings', { state: { tab: 'health' } })}
+          className="group p-3.5 rounded-xl bg-surface-2/60 border border-surface-border/60 space-y-2 text-left w-full hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand transition-colors"
+        >
           <div className="flex justify-between items-center">
             <span className="font-semibold text-text-main flex items-center gap-1.5">
               <Activity size={14} className="text-accent-blue" />
@@ -261,10 +281,14 @@ export const MetadataHealthWidget: React.FC = () => {
               ? `Locally measured BPM · ${analysisCoverage.keyPercent}% key coverage`
               : 'Loading measured tempo and key analysis'}
           </span>
-        </div>
+        </button>
 
         {/* Last.fm Enrichment */}
-        <div className="p-3.5 rounded-xl bg-surface-2/60 border border-surface-border/60 space-y-2">
+        <button
+          type="button"
+          onClick={() => navigate('/settings', { state: { tab: 'ai' } })}
+          className="group p-3.5 rounded-xl bg-surface-2/60 border border-surface-border/60 space-y-2 text-left w-full hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand transition-colors"
+        >
           <div className="flex justify-between items-center">
             <span className="font-semibold text-text-main flex items-center gap-1.5">
               <Radio size={14} className="text-red-400" />
@@ -276,7 +300,7 @@ export const MetadataHealthWidget: React.FC = () => {
             <div className="h-full bg-red-400 transition-all duration-500" style={{ width: `${stats.lastfmPercent}%` }} />
           </div>
           <span className="text-[10px] text-text-subtle block">Global scrobbles & community tags</span>
-        </div>
+        </button>
 
       </div>
 

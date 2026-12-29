@@ -236,7 +236,7 @@ export const Albums: React.FC = () => {
                       {!coverUrl && <span className="z-10">{album.name.charAt(0)}</span>}
                       <Button
                         variant="primary"
-                        className="absolute bottom-2 right-2 w-11 h-11 rounded-full p-0 translate-y-2 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 shadow-xl transition-all duration-200"
+                        className="absolute bottom-2 right-2 w-11 h-11 rounded-full p-0 translate-y-2 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 shadow-xl transition-all duration-200"
                         aria-label={`Open album ${album.name}`}
                         onClick={(e) => { e.stopPropagation(); navigate(`/album/${encodeURIComponent(album.name)}/${encodeURIComponent(album.artist)}`); }}
                       >

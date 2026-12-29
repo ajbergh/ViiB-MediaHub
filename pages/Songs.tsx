@@ -315,13 +315,17 @@ export const Songs: React.FC = () => {
             itemContent={(index, song) => {
                const isCurrent = currentSongId === song.id;
                const displayCover = coverThumbnailUrl(song.coverUrl || albumCovers[song.album], 96);
+               // While the preview page is loading, play without a context queue
+               // so the queue is never frozen to the first snapshot page.
+               const playbackContext = preview ? undefined : sortedAndFilteredSongs;
+               const playbackIndex = preview ? undefined : index;
                
                return (
                 <div className="bg-surface-1 px-4 sm:px-6 lg:px-7">
                     <div 
                         className={`${songGridClass} rounded-md px-4 py-2 items-center group transition-colors hover:bg-surface-hover cursor-pointer ${isCurrent ? 'bg-surface-hover' : 'bg-transparent'}`}
                         data-song-id={song.id}
-                        onClick={() => playSong(song, sortedAndFilteredSongs, undefined, index)}
+                        onClick={() => playSong(song, playbackContext, undefined, playbackIndex)}
                         onContextMenu={(e) => openContextMenu(e, ContextMenuType.SONG, song)}
                     >
                         <div className="text-center text-text-subtle tabular-nums text-sm relative h-full flex items-center justify-center">
@@ -340,7 +344,7 @@ export const Songs: React.FC = () => {
                               <div className="flex items-center gap-1.5 truncate">
                                 <button
                                   type="button"
-                                  onClick={(e) => { e.stopPropagation(); playSong(song, sortedAndFilteredSongs, undefined, index); }}
+                                  onClick={(e) => { e.stopPropagation(); playSong(song, playbackContext, undefined, playbackIndex); }}
                                   aria-label={`Play ${song.title}`}
                                   className={`min-w-0 truncate rounded text-left text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${isCurrent ? 'text-brand' : 'text-text-main'}`}
                                 >

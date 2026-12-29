@@ -317,18 +317,6 @@ export const Downloads: React.FC = () => {
             </span>
           }
           subtitle="Manage your Spotify downloads"
-          actions={
-            <Button
-              variant="primary"
-              accent="brand"
-              disabled={mediaDisabled}
-              title={mediaDisabled ? 'Connect a Spotify Premium account to download' : 'Queue a direct Spotify download URL'}
-              onClick={() => setShowDirectDownload(true)}
-              leftIcon={<Link2 size={18} />}
-            >
-              Direct Download
-            </Button>
-          }
         />
         <SpotifyAccountNotice />
         {mediaDisabled && (

@@ -32,15 +32,19 @@ const PlaylistEditor: React.FC<{ playlist: Playlist }> = ({ playlist }) => {
   const dirty = draft !== null && (draft.length !== playlist.songIds.length || draft.some((id, i) => id !== playlist.songIds[i]));
   const songsById = indexPlaylistSongs(songs);
   const covers = useMemo(() => getPlaylistArtwork(songIds, songsById, albumCovers), [songIds, songsById, albumCovers]);
-  const matches = useMemo(() => {
+  const matchResults = useMemo(() => {
     const normalized = deferredQuery.trim().toLocaleLowerCase();
     const result: Song[] = [];
+    let hasMore = false;
     for (const song of songs) {
-      if (!normalized || [song.title, song.artist, song.album].some(value => value.toLocaleLowerCase().includes(normalized))) result.push(song);
-      if (result.length === matchLimit) break;
+      const isMatch = !normalized || [song.title, song.artist, song.album].some(value => value.toLocaleLowerCase().includes(normalized));
+      if (!isMatch) continue;
+      if (result.length < matchLimit) result.push(song);
+      else { hasMore = true; break; }
     }
-    return result;
+    return { matches: result, hasMore };
   }, [deferredQuery, songs, matchLimit]);
+  const matches = matchResults.matches;
   const edit = (ids: string[]) => {
     if (baseIds === null) setBaseIds([...playlist.songIds]);
     setDraft(ids); setError(''); setSaved(false);
@@ -116,7 +120,7 @@ const PlaylistEditor: React.FC<{ playlist: Playlist }> = ({ playlist }) => {
           </ol>
         )}
         <h2 className="mt-8 mb-3 text-lg font-semibold">Add tracks</h2>
-        <TextInput aria-label="Find tracks to add" placeholder="Search by title, artist, or album" value={query} onChange={event => setQuery(event.target.value)} leftIcon={<Search size={16} />} />
+        <TextInput aria-label="Find tracks to add" placeholder="Search by title, artist, or album" value={query} onChange={event => { setQuery(event.target.value); setMatchLimit(50); }} leftIcon={<Search size={16} />} />
         <p className="my-3 text-sm text-text-secondary">Showing up to {matchLimit} matches. Search to narrow the list. You can add the same track more than once.</p>
         {matches.length === 0 ? <p className="text-text-secondary">No matching tracks.</p> : <ul className="max-h-80 overflow-y-auto divide-y divide-surface-border">
           {matches.map(song => <li key={song.id} className="flex items-center gap-3 py-3">
@@ -124,7 +128,7 @@ const PlaylistEditor: React.FC<{ playlist: Playlist }> = ({ playlist }) => {
             <button type="button" className={buttonClass} aria-label={`Add ${song.title} to playlist`} onClick={() => edit([...songIds, song.id])}><Plus size={16} />Add</button>
           </li>)}
         </ul>}
-        {matches.length >= matchLimit && (
+        {matchResults.hasMore && (
           <button type="button" className={`${buttonClass} mt-3`} onClick={() => setMatchLimit(limit => limit + 100)}>
             Show more tracks
           </button>

@@ -20,6 +20,7 @@ export const Duplicates: React.FC = () => {
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setActionError(null);
     try {
       const [duplicateGroups, ignoredSongs] = await Promise.all([
         api.getDuplicateGroups(),

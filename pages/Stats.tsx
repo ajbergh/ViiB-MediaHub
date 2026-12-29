@@ -12,7 +12,7 @@ import { Page, PageHeader } from '../components/ui/Page';
 import { EmptyState } from '../components/EmptyState';
 import { EMPTY_STATE } from '../lib/emptyStateCopy';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useStore, useAlbums, useArtists } from '../store';
 import { useNavigate } from 'react-router';
 import { 
@@ -108,6 +108,7 @@ export const Stats: React.FC = () => {
     const albums = useAlbums();
     const artists = useArtists();
     const navigate = useNavigate();
+    const [trendRange, setTrendRange] = useState<7 | 30>(7);
 
     // Calculate statistics
     const stats = useMemo(() => {
@@ -206,6 +207,30 @@ export const Stats: React.FC = () => {
         };
     }, [songs, albums, artists, artistImages]);
 
+    // Activity trend from each song's most recent play timestamp.
+    const activityTrend = useMemo(() => {
+        const dayMs = 24 * 60 * 60 * 1000;
+        const now = new Date();
+        const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        const buckets = Array.from({ length: trendRange }, (_, index) => {
+            const start = todayStart - (trendRange - 1 - index) * dayMs;
+            return {
+                start,
+                end: start + dayMs,
+                label: new Date(start).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+                songs: 0,
+            };
+        });
+        for (const song of songs) {
+            if (!song.lastPlayed) continue;
+            const bucket = buckets.find(item => song.lastPlayed! >= item.start && song.lastPlayed! < item.end);
+            if (bucket) bucket.songs += 1;
+        }
+        const totalSongs = buckets.reduce((acc, bucket) => acc + bucket.songs, 0);
+        const maxSongs = Math.max(1, ...buckets.map(bucket => bucket.songs));
+        return { buckets, totalSongs, maxSongs };
+    }, [songs, trendRange]);
+
     // Format duration in hours and minutes
     const formatDuration = (seconds: number): string => {
         const hours = Math.floor(seconds / 3600);
@@ -292,6 +317,58 @@ export const Stats: React.FC = () => {
                         subtext="plays"
                         color="accent-orange"
                     />
+                </div>
+            </section>
+
+            {/* Listening Activity Trend */}
+            <section className="mb-10">
+                <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                        <h2 className="text-section font-bold flex items-center gap-2">
+                            <BarChart3 size={20} className="text-brand" />
+                            Listening Activity
+                        </h2>
+                        <p className="text-xs text-text-secondary mt-1">Songs last played per day in the selected range</p>
+                    </div>
+                    <div className="inline-flex rounded-full bg-surface-2 p-1" role="group" aria-label="Activity range">
+                        {([7, 30] as const).map(days => (
+                            <button
+                                key={days}
+                                type="button"
+                                aria-pressed={trendRange === days}
+                                onClick={() => setTrendRange(days)}
+                                className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+                                    trendRange === days ? 'bg-brand text-surface-0' : 'text-text-secondary hover:text-text-main'
+                                }`}
+                            >
+                                {days} days
+                            </button>
+                        ))}
+                    </div>
+                </div>
+                <div className="rounded-xl border border-surface-3 bg-surface-2 p-4">
+                    {activityTrend.totalSongs === 0 ? (
+                        <p className="py-8 text-center text-sm text-text-secondary">
+                            No songs were last played in the last {trendRange} days.
+                        </p>
+                    ) : (
+                        <div className="flex h-44 items-end gap-1" aria-label={`Songs last played per day over the last ${trendRange} days`}>
+                            {activityTrend.buckets.map((bucket, index) => (
+                                <div key={bucket.start} className="flex-1 min-w-0 h-full flex flex-col items-center justify-end gap-1">
+                                    <div
+                                        role="img"
+                                        aria-label={`${bucket.label}: ${pluralize(bucket.songs, 'song')} last played`}
+                                        title={`${bucket.label}: ${pluralize(bucket.songs, 'song')} last played`}
+                                        className="w-full rounded-t bg-brand/75 hover:bg-brand transition-colors"
+                                        style={{ height: `${Math.max(3, Math.round((bucket.songs / activityTrend.maxSongs) * 100))}%` }}
+                                    />
+                                    <span className={`h-4 text-[10px] text-text-subtle ${trendRange === 30 && index % 5 !== 0 ? 'opacity-0' : ''}`}>
+                                        {bucket.label}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+                    )}
                 </div>
             </section>
 

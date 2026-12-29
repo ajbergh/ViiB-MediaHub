@@ -394,7 +394,8 @@ export const NowPlaying: React.FC<Props> = ({ currentTime, duration, onSeek }) =
                         className="rounded-full p-1.5 sm:p-2 backdrop-blur-md"
                         title="Visualizer layers and overlay settings"
                         aria-label="Open visualizer layer selector"
-                        aria-pressed={audioSettings.visualizerMode !== 'OFF' || audioSettings.visualizerFullscreenEnabled}
+                        aria-haspopup="dialog"
+                        aria-expanded={showVisualizerSelector}
                     >
                         <Layers size={24} />
                     </Button>
@@ -406,7 +407,6 @@ export const NowPlaying: React.FC<Props> = ({ currentTime, duration, onSeek }) =
                         className="rounded-full p-1.5 sm:p-2 backdrop-blur-md"
                         title={`Visualizer: ${audioSettings.visualizerMode} — click to change`}
                         aria-label={`Change visualizer mode (currently ${audioSettings.visualizerMode})`}
-                        aria-pressed={audioSettings.visualizerMode !== 'OFF'}
                     >
                         <Activity size={24} />
                     </Button>

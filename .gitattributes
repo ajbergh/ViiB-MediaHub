@@ -1,3 +1,6 @@
 # Keeps shell scripts in LF format across platforms.
 
 *.sh text eol=lf
+
+# Existing page uses CRLF line endings; ignore CR at EOL in whitespace checks.
+pages/Podcasts.tsx whitespace=cr-at-eol

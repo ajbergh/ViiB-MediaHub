@@ -615,20 +615,26 @@ export const SmartPlaylists: React.FC = () => {
               </label>
               <div className="inline-flex min-h-[36px] items-center gap-2 text-meta text-text-secondary">
                 <ToggleSwitch
+                  id="smart-playlist-one-per-artist"
                   checked={aiDjOnePerArtist}
                   onChange={setAIDJOnePerArtist}
                   aria-label="One song per artist"
                 />
-                <span>One song per artist</span>
+                <label htmlFor="smart-playlist-one-per-artist" className="cursor-pointer">
+                  One song per artist
+                </label>
               </div>
               <div className="inline-flex min-h-[36px] items-center gap-2 text-meta text-text-secondary" title="Adjust recommendations based on time of day">
                 <ToggleSwitch
+                  id="smart-playlist-time-aware"
                   checked={aiDjUseTimeContext}
                   onChange={setAIDJUseTimeContext}
                   aria-label="Time-aware recommendations"
                 />
-                <Sun size={14} className={aiDjUseTimeContext ? 'text-brand' : 'text-text-subtle'} />
-                <span>Time-aware</span>
+                <label htmlFor="smart-playlist-time-aware" className="inline-flex cursor-pointer items-center gap-2">
+                  <Sun size={14} className={aiDjUseTimeContext ? 'text-brand' : 'text-text-subtle'} />
+                  <span>Time-aware</span>
+                </label>
               </div>
             </div>
           </>
