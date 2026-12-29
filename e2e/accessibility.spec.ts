@@ -61,6 +61,7 @@ test('settings search navigates to matching sections', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Search settings' }).fill('equalizer');
   await page.getByRole('button', { name: /Playback & Audio/ }).click();
   await expect(page.getByRole('tab', { name: 'Playback & Audio' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Playback & Audio' })).toBeFocused();
   await expect(page.getByRole('textbox', { name: 'Search settings' })).toHaveValue('');
 });
 

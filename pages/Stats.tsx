@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { formatTime, coverBackground, formatCount, pluralize } from '../utils';
 import { Song } from '../types';
+import { splitArtistNames } from '../lib/artistNames';
 
 interface StatCardProps {
     icon: React.ReactNode;
@@ -127,21 +128,27 @@ export const Stats: React.FC = () => {
         // Top artists by play count
         const artistPlays: Record<string, { plays: number; songs: Song[] }> = {};
         songs.forEach(song => {
-            if (!artistPlays[song.artist]) {
-                artistPlays[song.artist] = { plays: 0, songs: [] };
+            const names = splitArtistNames(song.artist || '');
+            for (const name of new Set(names)) {
+                if (!artistPlays[name]) {
+                    artistPlays[name] = { plays: 0, songs: [] };
+                }
+                artistPlays[name].plays += song.playCount || 0;
+                artistPlays[name].songs.push(song);
             }
-            artistPlays[song.artist].plays += song.playCount || 0;
-            artistPlays[song.artist].songs.push(song);
         });
         const topArtists = Object.entries(artistPlays)
             .sort((a, b) => b[1].plays - a[1].plays)
             .slice(0, 10)
             .map(([name, data]) => {
-                const artistEntity = artists.find(artist => artist.name.toLocaleLowerCase() === name.toLocaleLowerCase());
+                const nameLower = name.toLocaleLowerCase();
+                const artistEntity = artists.find(artist => artist.name.toLocaleLowerCase() === nameLower);
+                const metadataEntry = artistImages[name]
+                    ?? Object.entries(artistImages).find(([key]) => key.toLocaleLowerCase() === nameLower)?.[1];
                 return {
                     name,
                     plays: data.plays,
-                    imageUrl: artistImages[name]?.imageUrl || artistEntity?.imageUrl,
+                    imageUrl: metadataEntry?.imageUrl || artistEntity?.imageUrl,
                 };
             });
 
@@ -360,7 +367,7 @@ export const Stats: React.FC = () => {
                                         aria-label={`${bucket.label}: ${pluralize(bucket.songs, 'song')} last played`}
                                         title={`${bucket.label}: ${pluralize(bucket.songs, 'song')} last played`}
                                         className="w-full rounded-t bg-brand/75 hover:bg-brand transition-colors"
-                                        style={{ height: `${Math.max(3, Math.round((bucket.songs / activityTrend.maxSongs) * 100))}%` }}
+                                        style={{ height: bucket.songs === 0 ? '0%' : `${Math.max(3, Math.round((bucket.songs / activityTrend.maxSongs) * 100))}%` }}
                                     />
                                     <span className={`h-4 text-[10px] text-text-subtle ${trendRange === 30 && index % 5 !== 0 ? 'opacity-0' : ''}`}>
                                         {bucket.label}

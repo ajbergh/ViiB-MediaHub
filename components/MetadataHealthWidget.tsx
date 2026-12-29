@@ -286,7 +286,7 @@ export const MetadataHealthWidget: React.FC = () => {
         {/* Last.fm Enrichment */}
         <button
           type="button"
-          onClick={() => navigate('/settings', { state: { tab: 'ai' } })}
+          onClick={() => navigate('/settings', { state: { tab: 'integrations' } })}
           className="group p-3.5 rounded-xl bg-surface-2/60 border border-surface-border/60 space-y-2 text-left w-full hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand transition-colors"
         >
           <div className="flex justify-between items-center">

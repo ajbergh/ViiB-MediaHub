@@ -1203,13 +1203,18 @@ export const Podcasts: React.FC = () => {
                       opmlDragActive ? 'border-brand bg-brand/10' : 'border-surface-border bg-surface-1/40'
                     }`}
                     onDragEnter={event => {
-                      if (importMode !== 'idle' || !event.dataTransfer.types.includes('Files')) return;
+                      if (!event.dataTransfer.types.includes('Files')) return;
                       event.preventDefault();
+                      if (importMode !== 'idle') return;
                       setOpmlDragActive(true);
                     }}
                     onDragOver={event => {
-                      if (importMode !== 'idle' || !event.dataTransfer.types.includes('Files')) return;
+                      if (!event.dataTransfer.types.includes('Files')) return;
                       event.preventDefault();
+                      if (importMode !== 'idle') {
+                        event.dataTransfer.dropEffect = 'none';
+                        return;
+                      }
                       event.dataTransfer.dropEffect = 'copy';
                       setOpmlDragActive(true);
                     }}

@@ -180,7 +180,7 @@ export const AudioOutputSettings: React.FC = () => {
                 </div>
             )}
 
-            {audioDevices.length === 0 ? (
+            {audioDevices.length === 0 && !needsDevicePermission ? (
                 <p className="text-sm text-amber-400">No audio output devices found</p>
             ) : (
                 <div className="space-y-4">
@@ -202,6 +202,11 @@ export const AudioOutputSettings: React.FC = () => {
                             className="w-full sm:w-auto sm:max-w-[250px] max-w-full bg-surface-1 border border-surface-border rounded px-3 py-2 text-sm text-text-main focus:border-brand outline-none"
                         >
                             <option value="">System Default</option>
+                            {selectedMainOutput && !outputDevices.some(device => device.deviceId === selectedMainOutput) && (
+                                <option value={selectedMainOutput}>
+                                    {needsDevicePermission ? 'Saved output — allow audio access to verify' : 'Saved output — unavailable'}
+                                </option>
+                            )}
                             {outputDevices.map((device, index) => (
                                 <option key={device.deviceId} value={device.deviceId}>
                                     {device.label || `Audio output ${index + 1}`}
@@ -228,6 +233,11 @@ export const AudioOutputSettings: React.FC = () => {
                             className="w-full sm:w-auto sm:max-w-[250px] max-w-full bg-surface-1 border border-surface-border rounded px-3 py-2 text-sm text-text-main focus:border-brand outline-none"
                         >
                             <option value="">System Default</option>
+                            {selectedHeadphoneOutput && !outputDevices.some(device => device.deviceId === selectedHeadphoneOutput) && (
+                                <option value={selectedHeadphoneOutput}>
+                                    {needsDevicePermission ? 'Saved output — allow audio access to verify' : 'Saved output — unavailable'}
+                                </option>
+                            )}
                             {outputDevices.map((device, index) => (
                                 <option key={device.deviceId} value={device.deviceId}>
                                     {device.label || `Audio output ${index + 1}`}
@@ -248,13 +258,13 @@ export const AudioOutputSettings: React.FC = () => {
                     )}
 
                     {/* Warning if selected device no longer available */}
-                    {audioSettings.mainOutputDevice && !isDeviceAvailable(audioSettings.mainOutputDevice) && (
+                    {!needsDevicePermission && audioSettings.mainOutputDevice && !isDeviceAvailable(audioSettings.mainOutputDevice) && (
                         <div className="flex items-center gap-2 text-red-400 text-xs bg-red-400/10 p-2 rounded">
                             <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
                             <span>Main output device no longer available. Please select a new device.</span>
                         </div>
                     )}
-                    {audioSettings.headphoneOutputDevice && !isDeviceAvailable(audioSettings.headphoneOutputDevice) && (
+                    {!needsDevicePermission && audioSettings.headphoneOutputDevice && !isDeviceAvailable(audioSettings.headphoneOutputDevice) && (
                         <div className="flex items-center gap-2 text-red-400 text-xs bg-red-400/10 p-2 rounded">
                             <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
                             <span>Headphone output device no longer available. Please select a new device.</span>

@@ -1022,7 +1022,11 @@ export const Settings: React.FC = () => {
                   <button
                     key={entry.tab}
                     type="button"
-                    onClick={() => { setActiveTab(entry.tab); setSettingsSearchQuery(''); }}
+                    onClick={() => {
+                      setActiveTab(entry.tab);
+                      setSettingsSearchQuery('');
+                      window.requestAnimationFrame(() => settingsTabRefs.current[entry.tab]?.focus());
+                    }}
                     className="flex w-full flex-col items-start rounded-lg px-3 py-2 text-left hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                   >
                     <span className="text-sm font-semibold text-text-main">{entry.label}</span>
